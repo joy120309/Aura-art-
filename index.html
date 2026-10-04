@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Aura - Draw</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">✦</span><span class="brand-text">Project Aura</span></div>
+  <nav class="page-nav">
+    <a href="index.html" class="page-nav-link active"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
+    <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
+  </nav>
+  <div class="top-actions">
+    <div class="lang-picker">
+      <span class="material-symbols-outlined lang-picker-icon">language</span>
+      <select class="lang-select" id="langSelect"></select>
+    </div>
+    <span class="top-divider"></span>
+    <span id="userEmail" class="user-email"></span>
+    <button id="logoutBtn" class="icon-btn"><span class="material-symbols-outlined">logout</span><span data-i18n="logout">Log out</span></button>
+    <span class="top-divider"></span>
+    <button id="undoBtn" class="icon-btn" data-i18n-title="undoTitle" title="Undo (Ctrl+Z)"><span class="material-symbols-outlined">undo</span></button>
+    <button id="redoBtn" class="icon-btn" data-i18n-title="redoTitle" title="Redo (Ctrl+Y)"><span class="material-symbols-outlined">redo</span></button>
+    <button id="clearBtn" class="icon-btn" data-i18n-title="clearTitle" title="Clear current layer"><span class="material-symbols-outlined">delete</span><span data-i18n="clear">Clear</span></button>
+    <button id="clearAllBtn" class="icon-btn danger" data-i18n-title="clearAllTitle" title="Erase all layers"><span class="material-symbols-outlined">delete_sweep</span><span data-i18n="clearAll">Erase All</span></button>
+    <span class="top-divider"></span>
+    <button id="saveBtn" class="icon-btn" data-i18n-title="saveTitle" title="Save your work"><span id="saveIcon" class="material-symbols-outlined">save</span><span data-i18n="save">Save</span></button>
+    <span id="saveStatusLabel" class="save-status"></span>
+    <span class="top-divider"></span>
+    <button id="exportBtn" data-i18n-title="exportTitle" title="Export as PNG"><span class="material-symbols-outlined">download</span><span data-i18n="export">Export</span></button>
+    <button id="postToGalleryBtn" class="primary" data-i18n-title="postToGalleryTitle" title="Post to the community gallery"><span class="material-symbols-outlined">public</span><span data-i18n="postToGallery">Post</span></button>
+    <button id="submitBtn" class="primary" data-i18n-title="submitTitle" title="Submit to the AI critic"><span class="material-symbols-outlined">rate_review</span><span data-i18n="submit">Submit</span></button>
+  </div>
+</header>
+
+<div class="workspace">
+
+  <aside class="tools-panel">
+
+    <section class="panel-section">
+      <h2 class="panel-title" data-i18n="toolsTitle">Tools</h2>
+      <div class="tool-group" id="toolButtons">
+        <button class="tool-btn active" data-tool="brush" data-i18n-title="brushTitle" title="Brush (B)"><span class="material-symbols-outlined tool-icon">brush</span><span data-i18n="brush">Brush</span></button>
+        <button class="tool-btn" data-tool="eraser" data-i18n-title="eraserTitle" title="Eraser (E)"><span class="material-symbols-outlined tool-icon">ink_eraser</span><span data-i18n="eraser">Eraser</span></button>
+        <button class="tool-btn" data-tool="line" data-i18n-title="lineTitle" title="Line (L)"><span class="material-symbols-outlined tool-icon">horizontal_rule</span><span data-i18n="line">Line</span></button>
+        <button class="tool-btn" data-tool="rect" data-i18n-title="rectTitle" title="Rectangle (R)"><span class="material-symbols-outlined tool-icon">rectangle</span><span data-i18n="rect">Rectangle</span></button>
+        <button class="tool-btn" data-tool="ellipse" data-i18n-title="ellipseTitle" title="Ellipse (O)"><span class="material-symbols-outlined tool-icon">circle</span><span data-i18n="ellipse">Ellipse</span></button>
+        <button class="tool-btn" data-tool="fill" data-i18n-title="fillTitle" title="Fill (G)"><span class="material-symbols-outlined tool-icon">format_color_fill</span><span data-i18n="fill">Fill</span></button>
+        <button class="tool-btn" data-tool="eyedropper" data-i18n-title="eyedropperTitle" title="Eyedropper (I)"><span class="material-symbols-outlined tool-icon">colorize</span><span data-i18n="eyedropper">Eyedropper</span></button>
+        <button class="tool-btn" data-tool="text" data-i18n-title="textTitle" title="Text (T)"><span class="material-symbols-outlined tool-icon">title</span><span data-i18n="text">Text</span></button>
+      </div>
+      <label class="field-label" for="shapeFillToggle-row" data-i18n="shapeFillLabel">Fill Shapes</label>
+      <label class="switch-row" id="shapeFillToggle-row">
+        <span data-i18n="shapeFillDesc">Fill shapes when drawing</span>
+        <span class="switch"><input type="checkbox" id="shapeFillToggle"><span class="switch-track"></span></span>
+      </label>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="panel-title ai-title"><span class="material-symbols-outlined icon-fill">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></h2>
+      <label class="field-label" for="textToolInput" data-i18n="promptLabel">Prompt</label>
+      <input type="text" id="textToolInput" data-i18n-placeholder="promptPlaceholder" placeholder="Text to stamp on the canvas, or describe what you want AI to draw">
+      <label class="field-label" for="themeSelect" data-i18n="themeLabel">Theme</label>
+      <select id="themeSelect">
+        <option value="" data-i18n="theme_none">No theme</option>
+        <optgroup label="Moods" data-i18n-label="theme_group_moods">
+          <option value="calm">Calm</option>
+          <option value="energetic">Energetic</option>
+          <option value="melancholy">Melancholy</option>
+          <option value="joyful">Joyful</option>
+          <option value="mysterious">Mysterious</option>
+        </optgroup>
+        <optgroup label="General Styles" data-i18n-label="theme_group_general">
+          <option value="realistic" data-i18n="theme_realistic">Realistic</option>
+          <option value="cartoon" data-i18n="theme_cartoon">Cartoon</option>
+          <option value="anime" data-i18n="theme_anime">Anime</option>
+          <option value="watercolor" data-i18n="theme_watercolor">Watercolor</option>
+          <option value="oil_painting" data-i18n="theme_oil_painting">Oil Painting</option>
+          <option value="pencil_sketch" data-i18n="theme_pencil_sketch">Pencil Sketch</option>
+          <option value="pixel_art" data-i18n="theme_pixel_art">Pixel Art</option>
+          <option value="3d_render" data-i18n="theme_3d_render">3D Render</option>
+          <option value="pop_art" data-i18n="theme_pop_art">Pop Art</option>
+          <option value="fantasy" data-i18n="theme_fantasy">Fantasy Art</option>
+          <option value="cyberpunk" data-i18n="theme_cyberpunk">Cyberpunk</option>
+          <option value="minimalist" data-i18n="theme_minimalist">Minimalist</option>
+        </optgroup>
+        <optgroup label="Famous Painter Styles" data-i18n-label="theme_group_painters">
+          <option value="van_gogh" data-i18n="theme_van_gogh">Van Gogh</option>
+          <option value="monet" data-i18n="theme_monet">Claude Monet</option>
+          <option value="picasso" data-i18n="theme_picasso">Picasso</option>
+          <option value="dali" data-i18n="theme_dali">Salvador Dalí</option>
+          <option value="klimt" data-i18n="theme_klimt">Gustav Klimt</option>
+          <option value="munch" data-i18n="theme_munch">Edvard Munch</option>
+          <option value="hokusai" data-i18n="theme_hokusai">Hokusai</option>
+          <option value="da_vinci" data-i18n="theme_da_vinci">Leonardo da Vinci</option>
+          <option value="vermeer" data-i18n="theme_vermeer">Johannes Vermeer</option>
+          <option value="rembrandt" data-i18n="theme_rembrandt">Rembrandt</option>
+          <option value="matisse" data-i18n="theme_matisse">Henri Matisse</option>
+          <option value="kandinsky" data-i18n="theme_kandinsky">Wassily Kandinsky</option>
+        </optgroup>
+      </select>
+      <button id="textAiBtn" class="primary ai-btn"><span data-i18n="aiDrawBtn">AI Draw / Edit</span><span class="key-hint">Enter</span></button>
+      <p id="textAiStatus" class="ai-status"></p>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="panel-title" data-i18n="brushSectionTitle">Brush</h2>
+      <label class="field-label" for="colorPicker" data-i18n="colorLabel">Color</label>
+      <input type="color" id="colorPicker" value="#222222">
+
+      <label class="field-label"><span data-i18n="brushSizeLabel">Brush Size</span><span class="field-value" id="sizeVal">10px</span></label>
+      <input type="range" id="sizeSlider" min="1" max="100" value="10">
+
+      <label class="field-label"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="opacityVal">100%</span></label>
+      <input type="range" id="opacitySlider" min="1" max="100" value="100">
+    </section>
+
+    <section class="panel-section">
+      <h2 class="panel-title" data-i18n="moodSectionTitle">Mood Palette</h2>
+      <div class="mood-buttons" id="moodButtons">
+        <button data-mood="calm">Calm</button>
+        <button data-mood="energetic">Energetic</button>
+        <button data-mood="melancholy">Melancholy</button>
+        <button data-mood="joyful">Joyful</button>
+        <button data-mood="mysterious">Mysterious</button>
+      </div>
+      <div class="swatch-row" id="swatchRow"></div>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="panel-title" data-i18n="viewSectionTitle">View</h2>
+      <div class="zoom-controls">
+        <button id="zoomOut" class="icon-btn"><span class="material-symbols-outlined">zoom_out</span></button>
+        <span id="zoomVal">100%</span>
+        <button id="zoomIn" class="icon-btn"><span class="material-symbols-outlined">zoom_in</span></button>
+        <button id="zoomReset" class="icon-btn"><span class="material-symbols-outlined">restart_alt</span><span data-i18n="zoomReset">Reset</span></button>
+      </div>
+    </section>
+
+  </aside>
+
+  <main class="canvas-area">
+    <div class="canvas-scroll">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="overlayCanvas"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <aside class="layers-panel">
+    <div class="layers-header">
+      <span data-i18n="layersTitle">Layers</span>
+      <button id="addLayerBtn" class="icon-btn" data-i18n-title="addLayerTitle" title="Add new layer"><span class="material-symbols-outlined">add</span></button>
+    </div>
+    <ul id="layersList"></ul>
+  </aside>
+
+</div>
+
+<div id="critiqueModal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <button id="critiqueCloseBtn" class="icon-btn modal-close" data-i18n-title="critiqueCloseTitle" title="Close"><span class="material-symbols-outlined">close</span></button>
+
+    <div id="critiqueLoading" class="critique-loading">
+      <div class="spinner"></div>
+      <p data-i18n="critiqueLoading">The critic is viewing your artwork...</p>
+    </div>
+
+    <div id="critiqueContent" class="critique-content hidden">
+      <p class="critique-eyebrow" data-i18n="critiqueEyebrow">The AI Critic's Review</p>
+      <div id="critiqueTabs" class="critique-tabs"></div>
+      <h2 id="critiqueTitle" class="critique-title"></h2>
+      <div id="critiqueRating" class="critique-rating"></div>
+      <p id="critiqueBody" class="critique-body"></p>
+      <div class="critique-columns">
+        <div>
+          <h3 data-i18n="critiqueStrengths">👍 Strengths</h3>
+          <ul id="critiqueStrengths"></ul>
+        </div>
+        <div>
+          <h3 data-i18n="critiqueGrowth">🌱 Room to Grow</h3>
+          <ul id="critiqueGrowth"></ul>
+        </div>
+      </div>
+    </div>
+
+    <p id="critiqueError" class="ai-status error hidden"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/toast.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

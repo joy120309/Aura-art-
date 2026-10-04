@@ -1,0 +1,864 @@
+(() => {
+  const WIDTH = 900;
+  const HEIGHT = 600;
+  const t = window.AuraI18n.t;
+
+  const stage = document.getElementById('canvasStage');
+  const overlayCanvas = document.getElementById('overlayCanvas');
+  const overlayCtx = overlayCanvas.getContext('2d');
+  const layersList = document.getElementById('layersList');
+  const swatchRow = document.getElementById('swatchRow');
+
+  stage.style.width = WIDTH + 'px';
+  stage.style.height = HEIGHT + 'px';
+  overlayCanvas.width = WIDTH;
+  overlayCanvas.height = HEIGHT;
+
+  let layers = [];
+  let activeLayerId = null;
+  let layerCounter = 0;
+
+  let currentTool = 'brush';
+  let color = '#222222';
+  let brushSize = 10;
+  let opacity = 100;
+  let shapeFill = false;
+  let zoom = 1;
+  let usedAI = false;
+
+  let isDrawing = false;
+  let startX = 0, startY = 0, lastX = 0, lastY = 0;
+
+  let undoStack = [];
+  let redoStack = [];
+
+  const moodPalettes = {
+    calm: ['#a8dadc', '#c9e4de', '#f1faee', '#457b9d', '#e0fbfc'],
+    energetic: ['#ff6b35', '#f7c548', '#d7263d', '#ff9f1c', '#fff275'],
+    melancholy: ['#3d405b', '#5c6b73', '#81a4cd', '#2b2d42', '#8d99ae'],
+    joyful: ['#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#fcbf49'],
+    mysterious: ['#22223b', '#4a4e69', '#9a8c98', '#0d1b2a', '#3a0ca3']
+  };
+
+  function getActiveLayer() {
+    return layers.find(l => l.id === activeLayerId) || null;
+  }
+
+  function createLayer(name, fillWhite) {
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d');
+    if (fillWhite) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+    layerCounter++;
+    const id = 'layer-' + layerCounter;
+    const layer = { id, name: name || `${t('layer')} ${layerCounter}`, canvas, ctx, visible: true, opacity: 100 };
+    layers.push(layer);
+    stage.insertBefore(canvas, overlayCanvas);
+    activeLayerId = id;
+    renderLayersList();
+    return layer;
+  }
+
+  function deleteLayer(id) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx === -1) return;
+    layers[idx].canvas.remove();
+    layers.splice(idx, 1);
+    if (layers.length === 0) {
+      createLayer(t('background'), true);
+    } else if (activeLayerId === id) {
+      activeLayerId = layers[layers.length - 1].id;
+    }
+    renderLayersList();
+  }
+
+  function applyLayerStyles() {
+    layers.forEach(l => {
+      l.canvas.style.display = l.visible ? 'block' : 'none';
+      l.canvas.style.opacity = String(l.opacity / 100);
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderLayersList() {
+    applyLayerStyles();
+    layersList.innerHTML = '';
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const layer = layers[i];
+      const li = document.createElement('li');
+      li.className = 'layer-item' + (layer.id === activeLayerId ? ' active' : '');
+      li.dataset.id = layer.id;
+      li.innerHTML = `
+        <input type="checkbox" class="vis-toggle" ${layer.visible ? 'checked' : ''} title="${t('layerVisTitle')}">
+        <span class="layer-name" title="${t('layerNameTitle')}">${escapeHtml(layer.name)}</span>
+        <button class="del-layer" title="${t('deleteLayerTitle')}">✕</button>
+        <input type="range" class="layer-opacity" min="0" max="100" value="${layer.opacity}">
+      `;
+      layersList.appendChild(li);
+    }
+  }
+
+  layersList.addEventListener('click', (e) => {
+    const li = e.target.closest('.layer-item');
+    if (!li) return;
+    const id = li.dataset.id;
+    if (e.target.classList.contains('del-layer')) {
+      deleteLayer(id);
+      scheduleAutoSave();
+      return;
+    }
+    if (e.target.classList.contains('vis-toggle')) {
+      const layer = layers.find(l => l.id === id);
+      layer.visible = e.target.checked;
+      applyLayerStyles();
+      scheduleAutoSave();
+      return;
+    }
+    if (!e.target.classList.contains('layer-opacity')) {
+      activeLayerId = id;
+      renderLayersList();
+    }
+  });
+
+  layersList.addEventListener('input', (e) => {
+    if (e.target.classList.contains('layer-opacity')) {
+      const li = e.target.closest('.layer-item');
+      const layer = layers.find(l => l.id === li.dataset.id);
+      layer.opacity = +e.target.value;
+      applyLayerStyles();
+      scheduleAutoSave();
+    }
+  });
+
+  layersList.addEventListener('dblclick', (e) => {
+    if (!e.target.classList.contains('layer-name')) return;
+    const li = e.target.closest('.layer-item');
+    const layer = layers.find(l => l.id === li.dataset.id);
+    const name = prompt(t('renameLayerPrompt'), layer.name);
+    if (name) {
+      layer.name = name;
+      renderLayersList();
+      scheduleAutoSave();
+    }
+  });
+
+  document.getElementById('addLayerBtn').addEventListener('click', () => {
+    createLayer();
+    scheduleAutoSave();
+  });
+
+  // ---- Undo / Redo ----
+  function snapshotOf(layer) {
+    return { layerId: layer.id, imageData: layer.ctx.getImageData(0, 0, WIDTH, HEIGHT) };
+  }
+
+  function saveUndoSnapshot(layer) {
+    undoStack.push(snapshotOf(layer));
+    if (undoStack.length > 25) undoStack.shift();
+    redoStack = [];
+  }
+
+  function undo() {
+    // Skip past snapshots for layers that were since deleted, instead of
+    // silently consuming an undo press and doing nothing.
+    while (undoStack.length) {
+      const snap = undoStack.pop();
+      const layer = layers.find(l => l.id === snap.layerId);
+      if (layer) {
+        redoStack.push(snapshotOf(layer));
+        layer.ctx.putImageData(snap.imageData, 0, 0);
+        return;
+      }
+    }
+  }
+
+  function redo() {
+    while (redoStack.length) {
+      const snap = redoStack.pop();
+      const layer = layers.find(l => l.id === snap.layerId);
+      if (layer) {
+        undoStack.push(snapshotOf(layer));
+        layer.ctx.putImageData(snap.imageData, 0, 0);
+        return;
+      }
+    }
+  }
+
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('redoBtn').addEventListener('click', redo);
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    if (!confirm(t('confirmClearLayer'))) return;
+    saveUndoSnapshot(layer);
+    layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    if (layers[0] && layers[0].id === layer.id) {
+      layer.ctx.fillStyle = '#ffffff';
+      layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+    scheduleAutoSave();
+  });
+
+  document.getElementById('clearAllBtn').addEventListener('click', () => {
+    if (!confirm(t('confirmClearAll'))) return;
+    layers.forEach((layer, idx) => {
+      saveUndoSnapshot(layer);
+      layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      if (idx === 0) {
+        layer.ctx.fillStyle = '#ffffff';
+        layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    });
+    scheduleAutoSave();
+  });
+
+  function getFlattenedDataURL() {
+    const temp = document.createElement('canvas');
+    temp.width = WIDTH;
+    temp.height = HEIGHT;
+    const tctx = temp.getContext('2d');
+    tctx.fillStyle = '#ffffff';
+    tctx.fillRect(0, 0, WIDTH, HEIGHT);
+    layers.forEach(l => {
+      if (!l.visible) return;
+      tctx.globalAlpha = l.opacity / 100;
+      tctx.drawImage(l.canvas, 0, 0);
+    });
+    tctx.globalAlpha = 1;
+    return temp.toDataURL('image/png');
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'project-aura-drawing.png';
+    link.href = getFlattenedDataURL();
+    link.click();
+  });
+
+  // ---- Save / load your work (private, per-account persistence) ----
+  const saveBtn = document.getElementById('saveBtn');
+  const saveIcon = document.getElementById('saveIcon');
+  const saveStatusLabel = document.getElementById('saveStatusLabel');
+  let autoSaveTimer = null;
+  let isSaving = false;
+
+  function setSaveStatus(text, kind) {
+    saveStatusLabel.textContent = text;
+    saveStatusLabel.className = 'save-status' + (kind ? ' ' + kind : '');
+  }
+
+  function withTimeout(promise, ms, message) {
+    let timer;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+  }
+
+  let pendingSaveRequested = false;
+
+  async function saveProject(showToastFeedback) {
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+    if (isSaving) {
+      pendingSaveRequested = true;
+      return;
+    }
+    isSaving = true;
+    saveIcon.classList.add('spinning');
+    setSaveStatus(t('savingStatus'), '');
+
+    try {
+      await withTimeout((async () => {
+        const storage = firebase.storage();
+        const folderRef = storage.ref(`drawings/${user.uid}`);
+        const existing = await folderRef.listAll();
+        await Promise.all(existing.items.map(item => item.delete()));
+
+        const layerMeta = [];
+        for (let i = 0; i < layers.length; i++) {
+          const layer = layers[i];
+          const blob = await new Promise(resolve => layer.canvas.toBlob(resolve, 'image/png'));
+          const fileRef = storage.ref(`drawings/${user.uid}/layer_${i}.png`);
+          await fileRef.put(blob, { contentType: 'image/png' });
+          const imageUrl = await fileRef.getDownloadURL();
+          layerMeta.push({ name: layer.name, visible: layer.visible, opacity: layer.opacity, imageUrl });
+        }
+
+        await firebase.firestore().collection('savedDrawings').doc(user.uid).set({
+          layers: layerMeta,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      })(), 20000, 'Save timed out — please try again.');
+
+      setSaveStatus(t('savedStatus'), 'success');
+      if (showToastFeedback) window.showToast(t('savedStatus'), 'success');
+    } catch (err) {
+      setSaveStatus('', '');
+      if (showToastFeedback) window.showToast(t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      isSaving = false;
+      saveIcon.classList.remove('spinning');
+      // If edits came in while this save was in flight, run another one now
+      // instead of silently dropping the latest changes.
+      if (pendingSaveRequested) {
+        pendingSaveRequested = false;
+        saveProject(false);
+      }
+    }
+  }
+
+  function scheduleAutoSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => saveProject(false), 2500);
+  }
+
+  async function loadProject() {
+    const user = firebase.auth().currentUser;
+    if (!user) return false;
+    try {
+      const doc = await withTimeout(
+        firebase.firestore().collection('savedDrawings').doc(user.uid).get(),
+        10000,
+        'Load timed out'
+      );
+      if (!doc.exists) return false;
+      const data = doc.data();
+      if (!data.layers || !data.layers.length) return false;
+
+      // We have a real saved project — clear the placeholder blank canvas
+      // (already showing so the page never looks empty) before restoring it.
+      layers.forEach(l => l.canvas.remove());
+      layers = [];
+
+      for (const layerData of data.layers) {
+        const layer = createLayer(layerData.name);
+        layer.visible = layerData.visible !== false;
+        layer.opacity = typeof layerData.opacity === 'number' ? layerData.opacity : 100;
+        await new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            layer.ctx.drawImage(img, 0, 0, WIDTH, HEIGHT);
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = layerData.imageUrl;
+        });
+      }
+      renderLayersList();
+      return true;
+    } catch (err) {
+      console.error('Failed to load saved drawing:', err);
+      return false;
+    }
+  }
+
+  saveBtn.addEventListener('click', () => saveProject(true));
+
+  // ---- Post to community gallery ----
+  const postToGalleryBtn = document.getElementById('postToGalleryBtn');
+  postToGalleryBtn.addEventListener('click', async () => {
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+    postToGalleryBtn.disabled = true;
+    window.showToast(t('postingStatus'), '');
+
+    try {
+      const dataUrl = getFlattenedDataURL();
+      const blob = await (await fetch(dataUrl)).blob();
+      const filePath = `posts/${user.uid}/${Date.now()}.png`;
+      const storageRef = firebase.storage().ref(filePath);
+      await storageRef.put(blob, { contentType: 'image/png' });
+      const imageUrl = await storageRef.getDownloadURL();
+
+      await firebase.firestore().collection('posts').add({
+        authorUid: user.uid,
+        authorEmail: user.email || '',
+        imageUrl,
+        usedAI,
+        likeCount: 0,
+        commentCount: 0,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      window.showToast(t('postedStatus'), 'success');
+    } catch (err) {
+      window.showToast(t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      postToGalleryBtn.disabled = false;
+    }
+  });
+
+  // ---- Submit to AI critic ("출품하기") ----
+  const submitBtn = document.getElementById('submitBtn');
+  const critiqueModal = document.getElementById('critiqueModal');
+  const critiqueCloseBtn = document.getElementById('critiqueCloseBtn');
+  const critiqueLoading = document.getElementById('critiqueLoading');
+  const critiqueContent = document.getElementById('critiqueContent');
+  const critiqueError = document.getElementById('critiqueError');
+
+  function closeCritiqueModal() {
+    critiqueModal.classList.add('hidden');
+  }
+  critiqueCloseBtn.addEventListener('click', closeCritiqueModal);
+  critiqueModal.addEventListener('click', (e) => {
+    if (e.target === critiqueModal) closeCritiqueModal();
+  });
+
+  function renderCritiqueList(el, items) {
+    el.innerHTML = '';
+    (items || []).forEach(text => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      el.appendChild(li);
+    });
+  }
+
+  function renderCritique(c) {
+    const rating = Math.max(1, Math.min(10, Math.round(Number(c.rating)) || 5));
+    const filledStars = Math.round(rating / 2);
+    document.getElementById('critiqueTitle').textContent = c.title || t('critiqueUntitled');
+    document.getElementById('critiqueRating').innerHTML =
+      '★'.repeat(filledStars) + '☆'.repeat(5 - filledStars) + `<span>${rating}/10</span>`;
+    document.getElementById('critiqueBody').textContent = c.critique || '';
+    renderCritiqueList(document.getElementById('critiqueStrengths'), c.strengths);
+    renderCritiqueList(document.getElementById('critiqueGrowth'), c.growth_points);
+  }
+
+  function renderCritiqueTabs(critiques) {
+    const tabsEl = document.getElementById('critiqueTabs');
+    tabsEl.innerHTML = '';
+    if (critiques.length < 2) return;
+    critiques.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'critique-tab' + (idx === 0 ? ' active' : '');
+      btn.textContent = c.critic || `#${idx + 1}`;
+      btn.addEventListener('click', () => {
+        tabsEl.querySelectorAll('.critique-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderCritique(c);
+      });
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  submitBtn.addEventListener('click', async () => {
+    submitBtn.disabled = true;
+    critiqueModal.classList.remove('hidden');
+    critiqueLoading.classList.remove('hidden');
+    critiqueContent.classList.add('hidden');
+    critiqueError.classList.add('hidden');
+
+    try {
+      const response = await fetch('/api/critique', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: getFlattenedDataURL(), lang: window.AuraI18n.getLang() })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || `Request failed (${response.status})`);
+      }
+
+      const critiques = Array.isArray(result.critiques) && result.critiques.length
+        ? result.critiques
+        : [result];
+      renderCritiqueTabs(critiques);
+      renderCritique(critiques[0]);
+
+      critiqueLoading.classList.add('hidden');
+      critiqueContent.classList.remove('hidden');
+    } catch (err) {
+      critiqueLoading.classList.add('hidden');
+      critiqueError.textContent = t('statusErrorPrefix') + err.message;
+      critiqueError.classList.remove('hidden');
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  // ---- Tools ----
+  const toolButtons = document.querySelectorAll('.tool-btn');
+  toolButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTool = btn.dataset.tool;
+      toolButtons.forEach(b => b.classList.toggle('active', b === btn));
+      if (currentTool === 'text') document.getElementById('textToolInput').focus();
+    });
+  });
+
+  document.getElementById('colorPicker').addEventListener('input', (e) => {
+    color = e.target.value;
+  });
+  document.getElementById('sizeSlider').addEventListener('input', (e) => {
+    brushSize = +e.target.value;
+    document.getElementById('sizeVal').textContent = brushSize + 'px';
+  });
+  document.getElementById('opacitySlider').addEventListener('input', (e) => {
+    opacity = +e.target.value;
+    document.getElementById('opacityVal').textContent = opacity + '%';
+  });
+  document.getElementById('shapeFillToggle').addEventListener('change', (e) => {
+    shapeFill = e.target.checked;
+  });
+
+  // ---- Mood colors (a quick brush-color helper, independent of AI theme) ----
+  const moodButtonEls = document.querySelectorAll('#moodButtons button');
+  document.getElementById('moodButtons').addEventListener('click', (e) => {
+    const mood = e.target.dataset.mood;
+    if (!mood) return;
+    moodButtonEls.forEach(b => b.classList.toggle('active', b === e.target));
+    const palette = moodPalettes[mood];
+    swatchRow.innerHTML = '';
+    palette.forEach(hex => {
+      const sw = document.createElement('div');
+      sw.className = 'swatch';
+      sw.style.background = hex;
+      sw.title = hex;
+      sw.addEventListener('click', () => {
+        color = hex;
+        document.getElementById('colorPicker').value = hex;
+      });
+      swatchRow.appendChild(sw);
+    });
+  });
+
+  // ---- AI request (shared helper for the text-prompt AI trigger) ----
+  function setStatus(el, text, kind) {
+    el.textContent = text;
+    el.className = 'ai-status' + (kind ? ' ' + kind : '');
+  }
+
+  async function runAiRequest({ prompt, theme, buttonEl, statusEl, layerName, loadingText }) {
+    buttonEl.disabled = true;
+    setStatus(statusEl, loadingText, '');
+
+    try {
+      const response = await fetch('/api/enhance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image: getFlattenedDataURL(),
+          prompt,
+          theme
+        })
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || `Request failed (${response.status})`);
+      }
+
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const layer = createLayer(layerName);
+          layer.ctx.drawImage(img, 0, 0, WIDTH, HEIGHT);
+          renderLayersList();
+          resolve();
+        };
+        img.onerror = () => reject(new Error(t('statusImageLoadFail')));
+        img.src = result.image;
+      });
+
+      usedAI = true;
+      scheduleAutoSave();
+      setStatus(statusEl, t('statusDone'), 'success');
+    } catch (err) {
+      setStatus(statusEl, t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      buttonEl.disabled = false;
+    }
+  }
+
+  // ---- Text-prompt AI trigger: typing an instruction and running it draws/edits directly ----
+  const textToolInput = document.getElementById('textToolInput');
+  const textAiBtn = document.getElementById('textAiBtn');
+  const themeSelect = document.getElementById('themeSelect');
+  const textAiStatus = document.getElementById('textAiStatus');
+
+  function runTextAiRequest() {
+    const txt = textToolInput.value.trim();
+    if (!txt) {
+      setStatus(textAiStatus, t('statusEnterTextFirst'), 'error');
+      return;
+    }
+    runAiRequest({
+      prompt: txt,
+      theme: themeSelect.value,
+      buttonEl: textAiBtn,
+      statusEl: textAiStatus,
+      layerName: t('aiResultLayer'),
+      loadingText: t('statusDrawing')
+    });
+  }
+
+  textAiBtn.addEventListener('click', runTextAiRequest);
+  textToolInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runTextAiRequest();
+    }
+  });
+
+  // ---- Zoom ----
+  function setZoom(z) {
+    zoom = Math.min(3, Math.max(0.25, z));
+    stage.style.transform = `scale(${zoom})`;
+    document.getElementById('zoomVal').textContent = Math.round(zoom * 100) + '%';
+  }
+  document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoom + 0.1));
+  document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1));
+  document.getElementById('zoomReset').addEventListener('click', () => setZoom(1));
+
+  // ---- Drawing helpers ----
+  function getPos(e) {
+    const rect = overlayCanvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (WIDTH / rect.width),
+      y: (e.clientY - rect.top) * (HEIGHT / rect.height)
+    };
+  }
+
+  function strokeSetup(ctx, isEraser) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = brushSize;
+    ctx.globalAlpha = opacity / 100;
+    ctx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = isEraser ? 'rgba(0,0,0,1)' : color;
+    ctx.fillStyle = color;
+  }
+
+  function resetCtx(ctx) {
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawDot(ctx, x, y, isEraser) {
+    strokeSetup(ctx, isEraser);
+    ctx.beginPath();
+    ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+    resetCtx(ctx);
+  }
+
+  function drawLineSeg(ctx, x1, y1, x2, y2, isEraser) {
+    strokeSetup(ctx, isEraser);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    resetCtx(ctx);
+  }
+
+  function drawShape(ctx, tool, x1, y1, x2, y2) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = brushSize;
+    ctx.globalAlpha = opacity / 100;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+
+    if (tool === 'line') {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    } else if (tool === 'rect') {
+      const x = Math.min(x1, x2);
+      const y = Math.min(y1, y2);
+      const w = Math.abs(x2 - x1);
+      const h = Math.abs(y2 - y1);
+      if (shapeFill) ctx.fillRect(x, y, w, h);
+      else ctx.strokeRect(x, y, w, h);
+    } else if (tool === 'ellipse') {
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      if (shapeFill) ctx.fill();
+      else ctx.stroke();
+    }
+    resetCtx(ctx);
+  }
+
+  function clearOverlay() {
+    overlayCtx.clearRect(0, 0, WIDTH, HEIGHT);
+  }
+
+  function hexToRgbArr(hex) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return [r, g, b];
+  }
+
+  function colorsMatch(a, b, tolerance) {
+    return Math.abs(a[0] - b[0]) <= tolerance &&
+           Math.abs(a[1] - b[1]) <= tolerance &&
+           Math.abs(a[2] - b[2]) <= tolerance &&
+           Math.abs(a[3] - b[3]) <= tolerance;
+  }
+
+  function floodFill(ctx, x, y) {
+    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
+    const [r, g, b] = hexToRgbArr(color);
+    const a = Math.round((opacity / 100) * 255);
+    const fillColor = [r, g, b, a];
+
+    const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    const data = imgData.data;
+    const startIdx = (y * WIDTH + x) * 4;
+    const target = [data[startIdx], data[startIdx + 1], data[startIdx + 2], data[startIdx + 3]];
+    if (colorsMatch(target, fillColor, 0)) return;
+
+    const stack = [[x, y]];
+    const tolerance = 32;
+    while (stack.length) {
+      const [cx, cy] = stack.pop();
+      if (cx < 0 || cy < 0 || cx >= WIDTH || cy >= HEIGHT) continue;
+      const i = (cy * WIDTH + cx) * 4;
+      const pixel = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+      if (!colorsMatch(pixel, target, tolerance)) continue;
+      data[i] = fillColor[0];
+      data[i + 1] = fillColor[1];
+      data[i + 2] = fillColor[2];
+      data[i + 3] = fillColor[3];
+      stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  function pickColor(ctx, x, y) {
+    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
+    const pixel = ctx.getImageData(x, y, 1, 1).data;
+    const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+    color = hex;
+    document.getElementById('colorPicker').value = hex;
+  }
+
+  // ---- Pointer events ----
+  overlayCanvas.addEventListener('pointerdown', (e) => {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    overlayCanvas.setPointerCapture(e.pointerId);
+    const pos = getPos(e);
+    startX = pos.x; startY = pos.y; lastX = pos.x; lastY = pos.y;
+
+    if (currentTool === 'eyedropper') {
+      pickColor(layer.ctx, Math.floor(pos.x), Math.floor(pos.y));
+      return;
+    }
+
+    saveUndoSnapshot(layer);
+    isDrawing = true;
+
+    if (currentTool === 'brush') {
+      drawDot(layer.ctx, pos.x, pos.y, false);
+    } else if (currentTool === 'eraser') {
+      drawDot(layer.ctx, pos.x, pos.y, true);
+    } else if (currentTool === 'fill') {
+      floodFill(layer.ctx, Math.floor(pos.x), Math.floor(pos.y));
+      isDrawing = false;
+      scheduleAutoSave();
+    } else if (currentTool === 'text') {
+      const txt = document.getElementById('textToolInput').value.trim();
+      if (txt) {
+        layer.ctx.globalAlpha = opacity / 100;
+        layer.ctx.fillStyle = color;
+        layer.ctx.font = `${Math.max(12, brushSize * 2)}px sans-serif`;
+        layer.ctx.textBaseline = 'top';
+        layer.ctx.fillText(txt, pos.x, pos.y);
+        layer.ctx.globalAlpha = 1;
+        scheduleAutoSave();
+      }
+      isDrawing = false;
+    }
+  });
+
+  overlayCanvas.addEventListener('pointermove', (e) => {
+    if (!isDrawing) return;
+    const layer = getActiveLayer();
+    if (!layer) return;
+    const pos = getPos(e);
+
+    if (currentTool === 'brush' || currentTool === 'eraser') {
+      drawLineSeg(layer.ctx, lastX, lastY, pos.x, pos.y, currentTool === 'eraser');
+      lastX = pos.x; lastY = pos.y;
+    } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
+      clearOverlay();
+      drawShape(overlayCtx, currentTool, startX, startY, pos.x, pos.y);
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!isDrawing) return;
+    isDrawing = false;
+    const layer = getActiveLayer();
+    if (!layer) return;
+    const pos = getPos(e);
+
+    if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
+      clearOverlay();
+      drawShape(layer.ctx, currentTool, startX, startY, pos.x, pos.y);
+    }
+    scheduleAutoSave();
+  });
+
+  // ---- Keyboard shortcuts ----
+  const toolKeys = { b: 'brush', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', g: 'fill', i: 'eyedropper', t: 'text' };
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      undo();
+      return;
+    }
+    if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+      e.preventDefault();
+      redo();
+      return;
+    }
+    const tool = toolKeys[e.key.toLowerCase()];
+    if (tool) {
+      currentTool = tool;
+      toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    }
+  });
+
+  // ---- Init ----
+  setZoom(1);
+  document.addEventListener('aura-lang-changed', () => renderLayersList());
+
+  // Show a blank white canvas immediately — never make the user stare at an
+  // empty/checkered page while we check for a saved drawing in the background.
+  createLayer(t('background'), true);
+
+  // Wait for Firebase Auth to confirm the user (same reasoning as gallery.js:
+  // reading Firestore/Storage before the auth token is attached can fail)
+  // before checking for a saved drawing to swap in.
+  let canvasInitialized = false;
+  firebase.auth().onAuthStateChanged(async (user) => {
+    if (!user || canvasInitialized) return;
+    canvasInitialized = true;
+    await loadProject();
+  });
+})();
