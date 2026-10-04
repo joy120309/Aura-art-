@@ -509,19 +509,28 @@
     return document.querySelector(`.flyout[data-flyout="${name}"]`).classList.contains('open');
   }
 
+  // The Text tool stamps whatever's in the AI prompt field onto the canvas,
+  // so it needs THAT flyout open (not the brush one) to actually be usable.
+  const TOOL_FLYOUT = { text: 'ai' };
+
   function selectTool(tool) {
     currentTool = tool;
     toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
     shapeFillRows.forEach(row => row.classList.toggle('hidden', !shapeTools.has(tool)));
-    if (tool === 'text') document.getElementById('textToolInput').focus();
   }
 
   toolButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const tool = btn.dataset.tool;
-      const alreadyOpen = currentTool === tool && isFlyoutOpen('brush');
+      const targetFlyout = TOOL_FLYOUT[tool] || 'brush';
+      const alreadyOpen = currentTool === tool && isFlyoutOpen(targetFlyout);
       selectTool(tool);
-      alreadyOpen ? closeFlyouts() : openFlyout('brush');
+      if (alreadyOpen) {
+        closeFlyouts();
+      } else {
+        openFlyout(targetFlyout);
+        if (tool === 'text') requestAnimationFrame(() => document.getElementById('textToolInput').focus());
+      }
     });
   });
 
@@ -878,7 +887,13 @@
       return;
     }
     const tool = toolKeys[e.key.toLowerCase()];
-    if (tool) selectTool(tool);
+    if (tool) {
+      selectTool(tool);
+      if (tool === 'text') {
+        openFlyout('ai');
+        requestAnimationFrame(() => document.getElementById('textToolInput').focus());
+      }
+    }
   });
 
   // ---- Init ----
