@@ -44,26 +44,42 @@
 
   <aside class="tools-panel">
 
-    <section class="panel-section">
-      <h2 class="panel-title" data-i18n="toolsTitle">Tools</h2>
-      <div class="tool-group" id="toolButtons">
-        <button class="tool-btn active" data-tool="brush" data-i18n-title="brushTitle" title="Brush (B)"><span class="material-symbols-outlined tool-icon">brush</span><span data-i18n="brush">Brush</span></button>
-        <button class="tool-btn" data-tool="eraser" data-i18n-title="eraserTitle" title="Eraser (E)"><span class="material-symbols-outlined tool-icon">ink_eraser</span><span data-i18n="eraser">Eraser</span></button>
-        <button class="tool-btn" data-tool="line" data-i18n-title="lineTitle" title="Line (L)"><span class="material-symbols-outlined tool-icon">horizontal_rule</span><span data-i18n="line">Line</span></button>
-        <button class="tool-btn" data-tool="rect" data-i18n-title="rectTitle" title="Rectangle (R)"><span class="material-symbols-outlined tool-icon">rectangle</span><span data-i18n="rect">Rectangle</span></button>
-        <button class="tool-btn" data-tool="ellipse" data-i18n-title="ellipseTitle" title="Ellipse (O)"><span class="material-symbols-outlined tool-icon">circle</span><span data-i18n="ellipse">Ellipse</span></button>
-        <button class="tool-btn" data-tool="fill" data-i18n-title="fillTitle" title="Fill (G)"><span class="material-symbols-outlined tool-icon">format_color_fill</span><span data-i18n="fill">Fill</span></button>
-        <button class="tool-btn" data-tool="eyedropper" data-i18n-title="eyedropperTitle" title="Eyedropper (I)"><span class="material-symbols-outlined tool-icon">colorize</span><span data-i18n="eyedropper">Eyedropper</span></button>
-        <button class="tool-btn" data-tool="text" data-i18n-title="textTitle" title="Text (T)"><span class="material-symbols-outlined tool-icon">title</span><span data-i18n="text">Text</span></button>
-      </div>
-      <label class="field-label" for="shapeFillToggle-row" data-i18n="shapeFillLabel">Fill Shapes</label>
-      <label class="switch-row" id="shapeFillToggle-row">
+    <div class="tool-rail">
+      <button class="tool-btn active" data-tool="brush" data-i18n-title="brushTitle" title="Brush (B)"><span class="material-symbols-outlined tool-icon">brush</span></button>
+      <button class="tool-btn" data-tool="eraser" data-i18n-title="eraserTitle" title="Eraser (E)"><span class="material-symbols-outlined tool-icon">ink_eraser</span></button>
+      <button class="tool-btn" data-tool="line" data-i18n-title="lineTitle" title="Line (L)"><span class="material-symbols-outlined tool-icon">horizontal_rule</span></button>
+      <button class="tool-btn" data-tool="rect" data-i18n-title="rectTitle" title="Rectangle (R)"><span class="material-symbols-outlined tool-icon">rectangle</span></button>
+      <button class="tool-btn" data-tool="ellipse" data-i18n-title="ellipseTitle" title="Ellipse (O)"><span class="material-symbols-outlined tool-icon">circle</span></button>
+      <button class="tool-btn" data-tool="fill" data-i18n-title="fillTitle" title="Fill (G)"><span class="material-symbols-outlined tool-icon">format_color_fill</span></button>
+      <button class="tool-btn" data-tool="eyedropper" data-i18n-title="eyedropperTitle" title="Eyedropper (I)"><span class="material-symbols-outlined tool-icon">colorize</span></button>
+      <button class="tool-btn" data-tool="text" data-i18n-title="textTitle" title="Text (T)"><span class="material-symbols-outlined tool-icon">title</span></button>
+
+      <div class="rail-divider"></div>
+
+      <button class="rail-btn" data-panel="ai" data-i18n-title="aiSectionTitle" title="AI Draw"><span class="material-symbols-outlined icon-fill">auto_awesome</span></button>
+      <button class="rail-btn" data-panel="mood" data-i18n-title="moodSectionTitle" title="Mood Palette"><span class="material-symbols-outlined">palette</span></button>
+      <button class="rail-btn" data-panel="view" data-i18n-title="viewSectionTitle" title="View"><span class="material-symbols-outlined">search</span></button>
+    </div>
+
+    <div class="flyout" data-flyout="brush">
+      <h2 class="panel-title" data-i18n="brushSectionTitle">Brush</h2>
+      <label class="field-label" for="colorPicker" data-i18n="colorLabel">Color</label>
+      <input type="color" id="colorPicker" value="#222222">
+
+      <label class="field-label"><span data-i18n="brushSizeLabel">Brush Size</span><span class="field-value" id="sizeVal">10px</span></label>
+      <input type="range" id="sizeSlider" min="1" max="100" value="10">
+
+      <label class="field-label"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="opacityVal">100%</span></label>
+      <input type="range" id="opacitySlider" min="1" max="100" value="100">
+
+      <label class="field-label shape-fill-row hidden" for="shapeFillToggle-row" data-i18n="shapeFillLabel">Fill Shapes</label>
+      <label class="switch-row shape-fill-row hidden" id="shapeFillToggle-row">
         <span data-i18n="shapeFillDesc">Fill shapes when drawing</span>
         <span class="switch"><input type="checkbox" id="shapeFillToggle"><span class="switch-track"></span></span>
       </label>
-    </section>
+    </div>
 
-    <section class="panel-section">
+    <div class="flyout" data-flyout="ai">
       <h2 class="panel-title ai-title"><span class="material-symbols-outlined icon-fill">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></h2>
       <label class="field-label" for="textToolInput" data-i18n="promptLabel">Prompt</label>
       <input type="text" id="textToolInput" data-i18n-placeholder="promptPlaceholder" placeholder="Text to stamp on the canvas, or describe what you want AI to draw">
@@ -108,21 +124,9 @@
       </select>
       <button id="textAiBtn" class="primary ai-btn"><span data-i18n="aiDrawBtn">AI Draw / Edit</span><span class="key-hint">Enter</span></button>
       <p id="textAiStatus" class="ai-status"></p>
-    </section>
+    </div>
 
-    <section class="panel-section">
-      <h2 class="panel-title" data-i18n="brushSectionTitle">Brush</h2>
-      <label class="field-label" for="colorPicker" data-i18n="colorLabel">Color</label>
-      <input type="color" id="colorPicker" value="#222222">
-
-      <label class="field-label"><span data-i18n="brushSizeLabel">Brush Size</span><span class="field-value" id="sizeVal">10px</span></label>
-      <input type="range" id="sizeSlider" min="1" max="100" value="10">
-
-      <label class="field-label"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="opacityVal">100%</span></label>
-      <input type="range" id="opacitySlider" min="1" max="100" value="100">
-    </section>
-
-    <section class="panel-section">
+    <div class="flyout" data-flyout="mood">
       <h2 class="panel-title" data-i18n="moodSectionTitle">Mood Palette</h2>
       <div class="mood-buttons" id="moodButtons">
         <button data-mood="calm">Calm</button>
@@ -132,9 +136,9 @@
         <button data-mood="mysterious">Mysterious</button>
       </div>
       <div class="swatch-row" id="swatchRow"></div>
-    </section>
+    </div>
 
-    <section class="panel-section">
+    <div class="flyout" data-flyout="view">
       <h2 class="panel-title" data-i18n="viewSectionTitle">View</h2>
       <div class="zoom-controls">
         <button id="zoomOut" class="icon-btn"><span class="material-symbols-outlined">zoom_out</span></button>
@@ -142,7 +146,7 @@
         <button id="zoomIn" class="icon-btn"><span class="material-symbols-outlined">zoom_in</span></button>
         <button id="zoomReset" class="icon-btn"><span class="material-symbols-outlined">restart_alt</span><span data-i18n="zoomReset">Reset</span></button>
       </div>
-    </section>
+    </div>
 
   </aside>
 

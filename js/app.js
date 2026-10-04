@@ -489,14 +489,54 @@
     }
   });
 
-  // ---- Tools ----
+  // ---- Tools & flyout panels (icon rail, sketch.io-style) ----
+  const toolsPanel = document.querySelector('.tools-panel');
   const toolButtons = document.querySelectorAll('.tool-btn');
+  const railButtons = document.querySelectorAll('.rail-btn');
+  const flyouts = document.querySelectorAll('.flyout');
+  const shapeFillRows = document.querySelectorAll('.shape-fill-row');
+  const shapeTools = new Set(['line', 'rect', 'ellipse']);
+
+  function openFlyout(name) {
+    flyouts.forEach(f => f.classList.toggle('open', f.dataset.flyout === name));
+    railButtons.forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+  }
+  function closeFlyouts() {
+    flyouts.forEach(f => f.classList.remove('open'));
+    railButtons.forEach(b => b.classList.remove('active'));
+  }
+  function isFlyoutOpen(name) {
+    return document.querySelector(`.flyout[data-flyout="${name}"]`).classList.contains('open');
+  }
+
+  function selectTool(tool) {
+    currentTool = tool;
+    toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    shapeFillRows.forEach(row => row.classList.toggle('hidden', !shapeTools.has(tool)));
+    if (tool === 'text') document.getElementById('textToolInput').focus();
+  }
+
   toolButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      currentTool = btn.dataset.tool;
-      toolButtons.forEach(b => b.classList.toggle('active', b === btn));
-      if (currentTool === 'text') document.getElementById('textToolInput').focus();
+      const tool = btn.dataset.tool;
+      const alreadyOpen = currentTool === tool && isFlyoutOpen('brush');
+      selectTool(tool);
+      alreadyOpen ? closeFlyouts() : openFlyout('brush');
     });
+  });
+
+  railButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.panel;
+      isFlyoutOpen(name) ? closeFlyouts() : openFlyout(name);
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!toolsPanel.contains(e.target)) closeFlyouts();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeFlyouts();
   });
 
   document.getElementById('colorPicker').addEventListener('input', (e) => {
@@ -838,10 +878,7 @@
       return;
     }
     const tool = toolKeys[e.key.toLowerCase()];
-    if (tool) {
-      currentTool = tool;
-      toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
-    }
+    if (tool) selectTool(tool);
   });
 
   // ---- Init ----

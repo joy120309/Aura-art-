@@ -76,6 +76,7 @@
   googleBtn.addEventListener('click', async () => {
     authError.textContent = '';
     googleBtn.disabled = true;
+    googleBtn.classList.add('loading');
     const provider = new firebase.auth.GoogleAuthProvider();
     try {
       await firebase.auth().signInWithPopup(provider);
@@ -88,6 +89,7 @@
       }
       showError(err);
       googleBtn.disabled = false;
+      googleBtn.classList.remove('loading');
     }
   });
 
