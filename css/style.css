@@ -1220,7 +1220,7 @@ input[type="range"]::-moz-range-thumb {
 .critique-columns li { margin-bottom: 4px; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .tb-label { display: none; }
   .topbar .ghost { width: 32px; padding: 0; }
   #postToGalleryBtn { width: 32px; padding: 0; }
