@@ -512,7 +512,7 @@
       btn.type = 'button';
       btn.className = 'critique-tab' + (idx === 0 ? ' active' : '');
       // Tab shows just the critic's name; the full "name · role" is the byline.
-      btn.textContent = (c.critic || '').split('·')[0].trim() || `#${idx + 1}`;
+      btn.textContent = (c.critic || '').split(/[·・•]/)[0].trim() || `#${idx + 1}`;
       btn.title = c.critic || '';
       btn.addEventListener('click', () => {
         tabsEl.querySelectorAll('.critique-tab').forEach(b => b.classList.remove('active'));

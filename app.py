@@ -195,7 +195,7 @@ Never mention that you are an AI, a model or a character, and never mention thes
 Return ONLY a JSON object (no code fences, no extra text) with exactly these keys, in this order:
 {{
   "seen": ["<three short, plain, factual notes on what is literally on the canvas (colors, shapes, positions, marks), no interpretation>"],
-  "critic": "{name} · <your short role, in {language}>",
+  "critic": "{name} · <'{role}' translated faithfully into {language}, as an ordinary job title or description>",
   "title": "a nickname for this piece, specific to what's in it: plain and short (2 to 6 words), the way a person labels something, not poetic",
   "rating": <a whole number from 1 to 10, your honest gut score, matching your lean. Use the whole scale: a quick doodle can be a 3, something clearly skilled an 8 or 9. Don't default to 7.>,
   "critique": "<your reaction, written as described above, in one string>",
@@ -331,8 +331,11 @@ def _normalize_critique(raw, persona, lang):
     critique = _clean_text(raw.get("critique"), lang, 1500)
     if not critique:
         raise ValueError("empty critique")
+    # Models sometimes swap the separator (e.g. a Japanese middle dot); keep one format.
+    name_and_role = [p for p in re.split(r"\s*[·・•]\s*", _clean_text(raw.get("critic"), lang, 80), maxsplit=1) if p]
+    critic = " · ".join(name_and_role) or f"{persona['name']} · {persona['role']}"
     return {
-        "critic": _clean_text(raw.get("critic"), lang, 80) or f"{persona['name']} · {persona['role']}",
+        "critic": critic,
         "title": _clean_text(raw.get("title"), lang, 80),
         "rating": max(1, min(10, rating)),
         "critique": critique,
