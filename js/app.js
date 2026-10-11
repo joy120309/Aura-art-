@@ -252,7 +252,7 @@
     scheduleAutoSave();
   });
 
-  function getFlattenedDataURL() {
+  function getFlattenedCanvas() {
     const temp = document.createElement('canvas');
     temp.width = WIDTH;
     temp.height = HEIGHT;
@@ -265,7 +265,30 @@
       tctx.drawImage(l.canvas, 0, 0);
     });
     tctx.globalAlpha = 1;
-    return temp.toDataURL('image/png');
+    return temp;
+  }
+
+  function getFlattenedDataURL() {
+    return getFlattenedCanvas().toDataURL('image/png');
+  }
+
+  // Firestore documents are capped at 1 MiB and base64 inflates the data by a
+  // third, so squeeze the drawing (quality first, then size) until it fits with
+  // room to spare for the rest of the post.
+  function getPostImageDataURL() {
+    const flat = getFlattenedCanvas();
+    const limit = 700 * 1024;
+    for (const scale of [1, 0.8, 0.6, 0.45]) {
+      const out = document.createElement('canvas');
+      out.width = Math.round(WIDTH * scale);
+      out.height = Math.round(HEIGHT * scale);
+      out.getContext('2d').drawImage(flat, 0, 0, out.width, out.height);
+      for (const quality of [0.9, 0.8, 0.7, 0.55]) {
+        const url = out.toDataURL('image/jpeg', quality);
+        if (url.length <= limit) return url;
+      }
+    }
+    throw new Error('This drawing is too large to post.');
   }
 
   document.getElementById('exportBtn').addEventListener('click', () => {
@@ -414,12 +437,8 @@
     window.showToast(t('postingStatus'), '');
 
     try {
-      const dataUrl = getFlattenedDataURL();
-      const blob = await (await fetch(dataUrl)).blob();
-      const filePath = `posts/${user.uid}/${Date.now()}.png`;
-      const storageRef = firebase.storage().ref(filePath);
-      await storageRef.put(blob, { contentType: 'image/png' });
-      const imageUrl = await storageRef.getDownloadURL();
+      // The picture is stored inside the post itself (no Cloud Storage needed).
+      const imageUrl = getPostImageDataURL();
 
       await firebase.firestore().collection('posts').add({
         authorUid: user.uid,
@@ -455,24 +474,33 @@
     if (e.target === critiqueModal) closeCritiqueModal();
   });
 
+  // Fills a list and hides its whole column when the critic had nothing to
+  // put there. Returns whether anything was shown.
   function renderCritiqueList(el, items) {
     el.innerHTML = '';
-    (items || []).forEach(text => {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    list.forEach(text => {
       const li = document.createElement('li');
       li.textContent = text;
       el.appendChild(li);
     });
+    el.parentElement.classList.toggle('hidden', list.length === 0);
+    return list.length > 0;
   }
 
   function renderCritique(c) {
     const rating = Math.max(1, Math.min(10, Math.round(Number(c.rating)) || 5));
     const filledStars = Math.round(rating / 2);
+    document.getElementById('critiqueByline').textContent = c.critic || '';
     document.getElementById('critiqueTitle').textContent = c.title || t('critiqueUntitled');
     document.getElementById('critiqueRating').innerHTML =
       '★'.repeat(filledStars) + '☆'.repeat(5 - filledStars) + `<span>${rating}/10</span>`;
     document.getElementById('critiqueBody').textContent = c.critique || '';
-    renderCritiqueList(document.getElementById('critiqueStrengths'), c.strengths);
-    renderCritiqueList(document.getElementById('critiqueGrowth'), c.growth_points);
+    const hasStrengths = renderCritiqueList(document.getElementById('critiqueStrengths'), c.strengths);
+    const hasGrowth = renderCritiqueList(document.getElementById('critiqueGrowth'), c.growth_points);
+    const columns = document.querySelector('.critique-columns');
+    columns.classList.toggle('hidden', !hasStrengths && !hasGrowth);
+    columns.classList.toggle('single', hasStrengths !== hasGrowth);
   }
 
   function renderCritiqueTabs(critiques) {
@@ -483,7 +511,9 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'critique-tab' + (idx === 0 ? ' active' : '');
-      btn.textContent = c.critic || `#${idx + 1}`;
+      // Tab shows just the critic's name; the full "name · role" is the byline.
+      btn.textContent = (c.critic || '').split('·')[0].trim() || `#${idx + 1}`;
+      btn.title = c.critic || '';
       btn.addEventListener('click', () => {
         tabsEl.querySelectorAll('.critique-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');

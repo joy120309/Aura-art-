@@ -1175,6 +1175,13 @@ input[type="range"]::-moz-range-thumb {
   border-color: var(--accent-ring);
   color: var(--text);
 }
+.critique-byline {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.critique-byline:empty { display: none; }
+.critique-columns.single { grid-template-columns: 1fr; }
 .critique-title {
   margin: 0 0 10px;
   font-size: 22px;
