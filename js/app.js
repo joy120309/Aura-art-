@@ -99,13 +99,41 @@
       li.dataset.id = layer.id;
       li.innerHTML = `
         <input type="checkbox" class="vis-toggle" ${layer.visible ? 'checked' : ''} title="${t('layerVisTitle')}">
+        <canvas class="layer-thumb" width="88" height="60"></canvas>
         <span class="layer-name" title="${t('layerNameTitle')}">${escapeHtml(layer.name)}</span>
         <button class="del-layer" title="${t('deleteLayerTitle')}">✕</button>
         <input type="range" class="layer-opacity" min="0" max="100" value="${layer.opacity}">
       `;
       layersList.appendChild(li);
     }
+    refreshThumbs();
+    syncRangeFills(layersList);
   }
+
+  function refreshThumbs() {
+    layersList.querySelectorAll('.layer-item').forEach(li => {
+      const layer = layers.find(l => l.id === li.dataset.id);
+      const thumb = li.querySelector('.layer-thumb');
+      if (!layer || !thumb) return;
+      const tctx = thumb.getContext('2d');
+      tctx.clearRect(0, 0, thumb.width, thumb.height);
+      tctx.drawImage(layer.canvas, 0, 0, thumb.width, thumb.height);
+    });
+  }
+
+  // Sliders show their filled portion via a --fill custom property (WebKit has
+  // no native progress track), so keep it in sync with the value.
+  function syncRange(el) {
+    const min = Number(el.min) || 0;
+    const max = Number(el.max) || 100;
+    el.style.setProperty('--fill', ((Number(el.value) - min) / (max - min)) * 100 + '%');
+  }
+  function syncRangeFills(root) {
+    root.querySelectorAll('input[type="range"]').forEach(syncRange);
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'range') syncRange(e.target);
+  });
 
   layersList.addEventListener('click', (e) => {
     const li = e.target.closest('.layer-item');
@@ -176,6 +204,7 @@
       if (layer) {
         redoStack.push(snapshotOf(layer));
         layer.ctx.putImageData(snap.imageData, 0, 0);
+        refreshThumbs();
         return;
       }
     }
@@ -188,6 +217,7 @@
       if (layer) {
         undoStack.push(snapshotOf(layer));
         layer.ctx.putImageData(snap.imageData, 0, 0);
+        refreshThumbs();
         return;
       }
     }
@@ -252,9 +282,13 @@
   let autoSaveTimer = null;
   let isSaving = false;
 
+  let saveStatusTimer = null;
   function setSaveStatus(text, kind) {
+    clearTimeout(saveStatusTimer);
     saveStatusLabel.textContent = text;
     saveStatusLabel.className = 'save-status' + (kind ? ' ' + kind : '');
+    // "Saved" is a brief confirmation, not a permanent label.
+    if (kind === 'success') saveStatusTimer = setTimeout(() => setSaveStatus('', ''), 2200);
   }
 
   function withTimeout(promise, ms, message) {
@@ -275,8 +309,12 @@
       return;
     }
     isSaving = true;
-    saveIcon.classList.add('spinning');
-    setSaveStatus(t('savingStatus'), '');
+    // Background auto-saves stay silent (no spinner / "Saving…" chip) so the
+    // toolbar doesn't look busy on every stroke; only a manual Save shows progress.
+    if (showToastFeedback) {
+      saveIcon.classList.add('spinning');
+      setSaveStatus(t('savingStatus'), '');
+    }
 
     try {
       await withTimeout((async () => {
@@ -319,6 +357,7 @@
   }
 
   function scheduleAutoSave() {
+    refreshThumbs();
     clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => saveProject(false), 2500);
   }
@@ -548,9 +587,18 @@
     if (e.key === 'Escape') closeFlyouts();
   });
 
-  document.getElementById('colorPicker').addEventListener('input', (e) => {
-    color = e.target.value;
-  });
+  // Single place that changes the active color, so the swatch's hex label
+  // (and its readable text color) never drifts from the real value.
+  const colorPicker = document.getElementById('colorPicker');
+  const colorHex = document.getElementById('colorHex');
+  function setColor(hex) {
+    color = hex;
+    colorPicker.value = hex;
+    colorHex.textContent = hex;
+    const [r, g, b] = hexToRgbArr(hex);
+    colorHex.style.color = (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff';
+  }
+  colorPicker.addEventListener('input', (e) => setColor(e.target.value));
   document.getElementById('sizeSlider').addEventListener('input', (e) => {
     brushSize = +e.target.value;
     document.getElementById('sizeVal').textContent = brushSize + 'px';
@@ -576,10 +624,7 @@
       sw.className = 'swatch';
       sw.style.background = hex;
       sw.title = hex;
-      sw.addEventListener('click', () => {
-        color = hex;
-        document.getElementById('colorPicker').value = hex;
-      });
+      sw.addEventListener('click', () => setColor(hex));
       swatchRow.appendChild(sw);
     });
   });
@@ -663,14 +708,44 @@
   });
 
   // ---- Zoom ----
-  function setZoom(z) {
+  const sizer = document.getElementById('canvasSizer');
+  const canvasScroll = document.querySelector('.canvas-scroll');
+  let userZoomed = false;
+
+  function setZoom(z, manual = true) {
     zoom = Math.min(3, Math.max(0.25, z));
+    if (manual) userZoomed = true;
     stage.style.transform = `scale(${zoom})`;
+    // The wrapper takes the scaled size so the canvas stays centered (and
+    // scrolls correctly) at every zoom level.
+    sizer.style.width = Math.round(WIDTH * zoom) + 'px';
+    sizer.style.height = Math.round(HEIGHT * zoom) + 'px';
     document.getElementById('zoomVal').textContent = Math.round(zoom * 100) + '%';
   }
+
+  // Largest zoom (capped at 100%) at which the whole canvas fits the window.
+  function fitZoom() {
+    const cs = getComputedStyle(canvasScroll);
+    // offset* (not client*) so a scrollbar that only exists because the canvas
+    // currently overflows doesn't shrink the fit.
+    const availW = canvasScroll.offsetWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = canvasScroll.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (!(availW > 0 && availH > 0)) {
+      setZoom(1, false);
+      return;
+    }
+    setZoom(Math.floor(Math.min(1, availW / WIDTH, availH / HEIGHT) * 100) / 100, false);
+  }
+
   document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoom + 0.1));
   document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1));
-  document.getElementById('zoomReset').addEventListener('click', () => setZoom(1));
+  document.getElementById('zoomReset').addEventListener('click', () => {
+    userZoomed = false;
+    fitZoom();
+  });
+  window.addEventListener('resize', () => {
+    if (!userZoomed) fitZoom();
+  });
 
   // ---- Drawing helpers ----
   function getPos(e) {
@@ -798,8 +873,7 @@
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
     const pixel = ctx.getImageData(x, y, 1, 1).data;
     const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
-    color = hex;
-    document.getElementById('colorPicker').value = hex;
+    setColor(hex);
   }
 
   // ---- Pointer events ----
@@ -897,7 +971,9 @@
   });
 
   // ---- Init ----
-  setZoom(1);
+  fitZoom();
+  syncRangeFills(document);
+  setColor(color);
   document.addEventListener('aura-lang-changed', () => renderLayersList());
 
   // Show a blank white canvas immediately — never make the user stare at an

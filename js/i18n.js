@@ -14,7 +14,7 @@
   ].sort((a, b) => a.native.localeCompare(b.native));
 
   const KEYS = [
-    'logout', 'undoTitle', 'redoTitle', 'clear', 'clearTitle', 'clearAll', 'clearAllTitle',
+    'logout', 'signedInAs', 'undoTitle', 'redoTitle', 'clear', 'clearTitle', 'clearAll', 'clearAllTitle',
     'export', 'exportTitle', 'submit', 'submitTitle',
     'toolsTitle', 'brush', 'brushTitle', 'eraser', 'eraserTitle', 'line', 'lineTitle',
     'rect', 'rectTitle', 'ellipse', 'ellipseTitle', 'fill', 'fillTitle',
@@ -49,7 +49,7 @@
 
   const DICT = {
     en: {
-      logout: 'Log out', undoTitle: 'Undo (Ctrl+Z)', redoTitle: 'Redo (Ctrl+Y)',
+      logout: 'Log out', signedInAs: 'Signed in as', undoTitle: 'Undo (Ctrl+Z)', redoTitle: 'Redo (Ctrl+Y)',
       clear: 'Clear', clearTitle: 'Clear current layer',
       clearAll: 'Erase All', clearAllTitle: 'Erase all layers',
       export: 'Export', exportTitle: 'Export as PNG',
@@ -112,7 +112,7 @@
       err_unknown: 'Something went wrong.'
     },
     ko: {
-      logout: '로그아웃', undoTitle: '실행취소 (Ctrl+Z)', redoTitle: '다시실행 (Ctrl+Y)',
+      logout: '로그아웃', signedInAs: '로그인한 계정', undoTitle: '실행취소 (Ctrl+Z)', redoTitle: '다시실행 (Ctrl+Y)',
       clear: '지우기', clearTitle: '현재 레이어 지우기', clearAll: '전체 지우기', clearAllTitle: '모든 레이어 지우기',
       export: '내보내기', exportTitle: 'PNG로 내보내기', submit: '출품하기', submitTitle: 'AI 평론가에게 출품하기',
       toolsTitle: '도구', brush: '브러시', brushTitle: '브러시 (B)', eraser: '지우개', eraserTitle: '지우개 (E)',
@@ -163,7 +163,7 @@
       err_unknown: '알 수 없는 오류가 발생했습니다.'
     },
     ja: {
-      logout: 'ログアウト', undoTitle: '元に戻す (Ctrl+Z)', redoTitle: 'やり直す (Ctrl+Y)',
+      logout: 'ログアウト', signedInAs: 'ログイン中のアカウント', undoTitle: '元に戻す (Ctrl+Z)', redoTitle: 'やり直す (Ctrl+Y)',
       clear: 'クリア', clearTitle: '現在のレイヤーをクリア', clearAll: 'すべて消去', clearAllTitle: 'すべてのレイヤーを消去',
       export: 'エクスポート', exportTitle: 'PNGとして書き出す', submit: '出品する', submitTitle: 'AI評論家に出品する',
       toolsTitle: 'ツール', brush: 'ブラシ', brushTitle: 'ブラシ (B)', eraser: '消しゴム', eraserTitle: '消しゴム (E)',
@@ -214,7 +214,7 @@
       err_unknown: '問題が発生しました。'
     },
     zh: {
-      logout: '退出登录', undoTitle: '撤销 (Ctrl+Z)', redoTitle: '重做 (Ctrl+Y)',
+      logout: '退出登录', signedInAs: '当前登录账号', undoTitle: '撤销 (Ctrl+Z)', redoTitle: '重做 (Ctrl+Y)',
       clear: '清除', clearTitle: '清除当前图层', clearAll: '全部清除', clearAllTitle: '清除所有图层',
       export: '导出', exportTitle: '导出为PNG', submit: '提交', submitTitle: '提交给AI评论家',
       toolsTitle: '工具', brush: '画笔', brushTitle: '画笔 (B)', eraser: '橡皮擦', eraserTitle: '橡皮擦 (E)',
@@ -264,7 +264,7 @@
       err_unknown: '发生了未知错误。'
     },
     es: {
-      logout: 'Cerrar sesión', undoTitle: 'Deshacer (Ctrl+Z)', redoTitle: 'Rehacer (Ctrl+Y)',
+      logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como', undoTitle: 'Deshacer (Ctrl+Z)', redoTitle: 'Rehacer (Ctrl+Y)',
       clear: 'Borrar', clearTitle: 'Borrar la capa actual', clearAll: 'Borrar todo', clearAllTitle: 'Borrar todas las capas',
       export: 'Exportar', exportTitle: 'Exportar como PNG', submit: 'Enviar', submitTitle: 'Enviar al crítico de IA',
       toolsTitle: 'Herramientas', brush: 'Pincel', brushTitle: 'Pincel (B)', eraser: 'Borrador', eraserTitle: 'Borrador (E)',
@@ -315,7 +315,7 @@
       err_unknown: 'Algo salió mal.'
     },
     fr: {
-      logout: 'Déconnexion', undoTitle: 'Annuler (Ctrl+Z)', redoTitle: 'Rétablir (Ctrl+Y)',
+      logout: 'Déconnexion', signedInAs: 'Connecté en tant que', undoTitle: 'Annuler (Ctrl+Z)', redoTitle: 'Rétablir (Ctrl+Y)',
       clear: 'Effacer', clearTitle: 'Effacer le calque actuel', clearAll: 'Tout effacer', clearAllTitle: 'Effacer tous les calques',
       export: 'Exporter', exportTitle: 'Exporter en PNG', submit: 'Soumettre', submitTitle: 'Soumettre au critique IA',
       toolsTitle: 'Outils', brush: 'Pinceau', brushTitle: 'Pinceau (B)', eraser: 'Gomme', eraserTitle: 'Gomme (E)',
@@ -366,7 +366,7 @@
       err_unknown: 'Une erreur est survenue.'
     },
     de: {
-      logout: 'Abmelden', undoTitle: 'Rückgängig (Ctrl+Z)', redoTitle: 'Wiederholen (Ctrl+Y)',
+      logout: 'Abmelden', signedInAs: 'Angemeldet als', undoTitle: 'Rückgängig (Ctrl+Z)', redoTitle: 'Wiederholen (Ctrl+Y)',
       clear: 'Löschen', clearTitle: 'Aktuelle Ebene löschen', clearAll: 'Alles löschen', clearAllTitle: 'Alle Ebenen löschen',
       export: 'Exportieren', exportTitle: 'Als PNG exportieren', submit: 'Einreichen', submitTitle: 'An den KI-Kritiker einreichen',
       toolsTitle: 'Werkzeuge', brush: 'Pinsel', brushTitle: 'Pinsel (B)', eraser: 'Radierer', eraserTitle: 'Radierer (E)',
@@ -417,7 +417,7 @@
       err_unknown: 'Etwas ist schiefgelaufen.'
     },
     it: {
-      logout: 'Esci', undoTitle: 'Annulla (Ctrl+Z)', redoTitle: 'Ripristina (Ctrl+Y)',
+      logout: 'Esci', signedInAs: 'Accesso come', undoTitle: 'Annulla (Ctrl+Z)', redoTitle: 'Ripristina (Ctrl+Y)',
       clear: 'Cancella', clearTitle: 'Cancella il livello corrente', clearAll: 'Cancella tutto', clearAllTitle: 'Cancella tutti i livelli',
       export: 'Esporta', exportTitle: 'Esporta come PNG', submit: 'Invia', submitTitle: 'Invia al critico IA',
       toolsTitle: 'Strumenti', brush: 'Pennello', brushTitle: 'Pennello (B)', eraser: 'Gomma', eraserTitle: 'Gomma (E)',

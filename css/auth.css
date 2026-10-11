@@ -58,6 +58,19 @@
   font-size: 20px;
   margin: 0 0 24px;
 }
+.auth-card h1 .brand-text {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+.auth-lang-switch .lang-select {
+  background-color: var(--bg-2);
+  border-color: var(--border-soft);
+  border-radius: 999px;
+}
+.auth-lang-switch .lang-select:hover { background-color: var(--bg-3); }
 
 .auth-tabs {
   display: flex;
