@@ -484,6 +484,8 @@ button.ghost:hover,
   margin: 16px 0 8px;
 }
 .field-label:first-of-type { margin-top: 0; }
+.opts { display: flex; flex-direction: column; gap: 16px; }
+.opt .field-label { margin: 0 0 8px; }
 .field-value {
   font-size: 11.5px;
   color: var(--text-faint);

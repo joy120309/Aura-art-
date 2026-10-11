@@ -533,8 +533,27 @@
   const toolButtons = document.querySelectorAll('.tool-btn');
   const railButtons = document.querySelectorAll('.rail-btn');
   const flyouts = document.querySelectorAll('.flyout');
-  const shapeFillRows = document.querySelectorAll('.shape-fill-row');
-  const shapeTools = new Set(['line', 'rect', 'ellipse']);
+
+  // Each tool shows only the options it actually uses, under its own name.
+  const TOOL_OPTIONS = {
+    brush: ['color', 'size', 'opacity'],
+    eraser: ['size', 'opacity'],
+    line: ['color', 'size', 'opacity'],
+    rect: ['color', 'size', 'opacity', 'shapefill'],
+    ellipse: ['color', 'size', 'opacity', 'shapefill'],
+    fill: ['color', 'opacity'],
+    eyedropper: ['color'],
+    text: ['color', 'size', 'opacity']
+  };
+  const toolPanelTitle = document.getElementById('toolPanelTitle');
+  const optEls = document.querySelectorAll('.opts .opt');
+
+  function updateToolPanel(tool) {
+    toolPanelTitle.textContent = t(tool);
+    const shown = TOOL_OPTIONS[tool] || [];
+    optEls.forEach(el => el.classList.toggle('hidden', !shown.includes(el.dataset.opt)));
+  }
+  document.addEventListener('aura-lang-changed', () => updateToolPanel(currentTool));
 
   function openFlyout(name) {
     flyouts.forEach(f => f.classList.toggle('open', f.dataset.flyout === name));
@@ -555,7 +574,7 @@
   function selectTool(tool) {
     currentTool = tool;
     toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
-    shapeFillRows.forEach(row => row.classList.toggle('hidden', !shapeTools.has(tool)));
+    updateToolPanel(tool);
   }
 
   toolButtons.forEach(btn => {
@@ -757,13 +776,18 @@
   }
 
   function strokeSetup(ctx, isEraser) {
+    // On the bottom (background) layer, erasing should reveal white paper —
+    // punching a transparent hole there would show the checkerboard. This
+    // matches what Clear does for that layer.
+    const paintsWhite = isEraser && layers[0] && layers[0].ctx === ctx;
+    const cuts = isEraser && !paintsWhite;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = brushSize;
     ctx.globalAlpha = opacity / 100;
-    ctx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = isEraser ? 'rgba(0,0,0,1)' : color;
-    ctx.fillStyle = color;
+    ctx.globalCompositeOperation = cuts ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = cuts ? 'rgba(0,0,0,1)' : (paintsWhite ? '#ffffff' : color);
+    ctx.fillStyle = paintsWhite ? '#ffffff' : color;
   }
 
   function resetCtx(ctx) {
@@ -974,6 +998,7 @@
   fitZoom();
   syncRangeFills(document);
   setColor(color);
+  updateToolPanel(currentTool);
   document.addEventListener('aura-lang-changed', () => renderLayersList());
 
   // Show a blank white canvas immediately — never make the user stare at an
