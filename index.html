@@ -3,243 +3,283 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Project Aura - Draw</title>
-<meta name="description" content="Project Aura: an AI-assisted drawing studio. Sketch, let AI finish it, and share it with the world.">
-<meta name="theme-color" content="#131418">
+<title>Project Aura</title>
+<meta name="description" content="Project Aura is an AI-assisted drawing studio. Sketch it, let AI finish it, hear from AI critics, and share it with the world.">
+<meta name="theme-color" content="#f5f5f7">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Project Aura">
+<meta property="og:description" content="Sketch it. Let AI finish it. Share it with the world.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/landing.css">
+<script>document.documentElement.classList.add('js');</script>
 </head>
-<body>
+<body class="lp">
 
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 4.3 3.7 7.4 8 8-4.3.6-7.4 3.7-8 8-.6-4.3-3.7-7.4-8-8 4.3-.6 7.4-3.7 8-8z"/></svg></span>
-    <span class="brand-text">Project Aura</span>
-  </div>
-  <nav class="page-nav">
-    <a href="index.html" class="page-nav-link active"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
-    <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
-  </nav>
-  <div class="top-actions">
-    <button id="undoBtn" class="icon-btn" data-i18n-title="undoTitle" title="Undo (Ctrl+Z)"><span class="material-symbols-outlined">undo</span></button>
-    <button id="redoBtn" class="icon-btn" data-i18n-title="redoTitle" title="Redo (Ctrl+Y)"><span class="material-symbols-outlined">redo</span></button>
-    <span class="top-divider"></span>
-    <div class="save-wrap">
-      <button id="saveBtn" class="ghost" data-i18n-title="saveTitle" title="Save your work"><span id="saveIcon" class="material-symbols-outlined">save</span><span class="tb-label" data-i18n="save">Save</span></button>
-      <span id="saveStatusLabel" class="save-status"></span>
-    </div>
-    <button id="exportBtn" class="ghost" data-i18n-title="exportTitle" title="Export as PNG"><span class="material-symbols-outlined">download</span><span class="tb-label" data-i18n="export">Export</span></button>
-    <button id="submitBtn" class="ghost" data-i18n-title="submitTitle" title="Submit to the AI critic"><span class="material-symbols-outlined">rate_review</span><span class="tb-label" data-i18n="submit">Submit</span></button>
-    <button id="postToGalleryBtn" class="primary" data-i18n-title="postToGalleryTitle" title="Post to the community gallery"><span class="material-symbols-outlined">public</span><span class="tb-label" data-i18n="postToGallery">Post</span></button>
-    <span class="top-divider"></span>
-    <div class="lang-picker">
-      <span class="material-symbols-outlined lang-picker-icon">language</span>
-      <select class="lang-select" id="langSelect"></select>
-    </div>
-    <div class="user-menu" id="userMenu">
-      <button id="userBtn" class="user-btn" type="button" aria-haspopup="true" aria-expanded="false"><span id="userAvatar" class="user-avatar"></span></button>
-      <div class="user-popover">
-        <div class="user-popover-head">
-          <div class="user-popover-label" data-i18n="signedInAs">Signed in as</div>
-          <div id="userEmail" class="user-email"></div>
-        </div>
-        <button id="logoutBtn" class="menu-item" type="button"><span class="material-symbols-outlined">logout</span><span data-i18n="logout">Log out</span></button>
+<nav class="gnav" aria-label="Main">
+  <div class="gnav-inner">
+    <a class="gnav-brand" href="index.html" aria-label="Project Aura">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 4.3 3.7 7.4 8 8-4.3.6-7.4 3.7-8 8-.6-4.3-3.7-7.4-8-8 4.3-.6 7.4-3.7 8-8z"/></svg></span>
+    </a>
+    <a class="gnav-link" href="draw.html" data-i18n="lpNavStudio">Studio</a>
+    <a class="gnav-link" href="gallery.html" data-i18n="navGallery">Gallery</a>
+    <a class="gnav-link" href="#ai" data-i18n="aiSectionTitle">AI Draw</a>
+    <a class="gnav-link" href="#critics" data-i18n="lpNavCritics">Critics</a>
+    <a class="gnav-link" href="#styles" data-i18n="lpNavStyles">Styles</a>
+    <div class="gnav-right">
+      <div class="lang-picker">
+        <span class="material-symbols-outlined lang-picker-icon">language</span>
+        <select class="lang-select" id="langSelect"></select>
       </div>
+      <a class="gnav-cta" id="navCta" href="login.html" data-i18n="lpSignIn">Sign in</a>
     </div>
   </div>
-</header>
+</nav>
 
-<div class="workspace">
+<main>
 
-  <aside class="tools-panel">
-
-    <div class="tool-rail">
-      <button class="tool-btn active" data-tool="brush" data-i18n-title="brushTitle" title="Brush (B)"><span class="material-symbols-outlined tool-icon">brush</span></button>
-      <button class="tool-btn" data-tool="eraser" data-i18n-title="eraserTitle" title="Eraser (E)"><span class="material-symbols-outlined tool-icon">ink_eraser</span></button>
-      <button class="tool-btn" data-tool="line" data-i18n-title="lineTitle" title="Line (L)"><span class="material-symbols-outlined tool-icon">horizontal_rule</span></button>
-      <button class="tool-btn" data-tool="rect" data-i18n-title="rectTitle" title="Rectangle (R)"><span class="material-symbols-outlined tool-icon">rectangle</span></button>
-      <button class="tool-btn" data-tool="ellipse" data-i18n-title="ellipseTitle" title="Ellipse (O)"><span class="material-symbols-outlined tool-icon">circle</span></button>
-      <button class="tool-btn" data-tool="fill" data-i18n-title="fillTitle" title="Fill (G)"><span class="material-symbols-outlined tool-icon">format_color_fill</span></button>
-      <button class="tool-btn" data-tool="eyedropper" data-i18n-title="eyedropperTitle" title="Eyedropper (I)"><span class="material-symbols-outlined tool-icon">colorize</span></button>
-      <button class="tool-btn" data-tool="text" data-i18n-title="textTitle" title="Text (T)"><span class="material-symbols-outlined tool-icon">title</span></button>
-
-      <div class="rail-divider"></div>
-
-      <button class="rail-btn" data-panel="ai" data-i18n-title="aiSectionTitle" title="AI Draw"><span class="material-symbols-outlined icon-fill">auto_awesome</span></button>
-      <button class="rail-btn" data-panel="mood" data-i18n-title="moodSectionTitle" title="Mood Palette"><span class="material-symbols-outlined">palette</span></button>
-      <button class="rail-btn" data-panel="view" data-i18n-title="viewSectionTitle" title="View"><span class="material-symbols-outlined">search</span></button>
+  <header class="store-head wrap">
+    <h1 class="store-title">Aura</h1>
+    <div class="store-side">
+      <p class="store-tag" data-i18n="lpTagline">The best way to draw what you imagine.</p>
+      <a class="link-arrow" href="draw.html"><span data-i18n="lpStartDrawing">Start drawing</span><span class="material-symbols-outlined">north_east</span></a>
+      <a class="link-arrow" href="gallery.html"><span data-i18n="lpBrowseGallery">Browse the gallery</span><span class="material-symbols-outlined">north_east</span></a>
     </div>
+  </header>
 
-    <div class="flyout" data-flyout="brush">
-      <h2 class="panel-title" id="toolPanelTitle">Brush</h2>
-      <div class="opts">
-        <div class="opt" data-opt="color">
-          <label class="field-label" for="colorPicker" data-i18n="colorLabel">Color</label>
-          <div class="color-field">
-            <input type="color" id="colorPicker" value="#222222">
-            <span class="color-hex" id="colorHex">#222222</span>
+  <section class="tiles-wrap" aria-label="Tools">
+    <div class="tiles" id="tiles">
+      <a class="tile" href="draw.html"><span class="tile-icon g-blue"><span class="material-symbols-outlined">brush</span></span><span class="tile-label" data-i18n="brush">Brush</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-pink"><span class="material-symbols-outlined">ink_eraser</span></span><span class="tile-label" data-i18n="eraser">Eraser</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-orange"><span class="material-symbols-outlined">category</span></span><span class="tile-label" data-i18n="lpShapes">Shapes</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-green"><span class="material-symbols-outlined">format_color_fill</span></span><span class="tile-label" data-i18n="fill">Fill</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-purple"><span class="material-symbols-outlined">colorize</span></span><span class="tile-label" data-i18n="eyedropper">Eyedropper</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-gray"><span class="material-symbols-outlined">title</span></span><span class="tile-label" data-i18n="text">Text</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-ai"><span class="material-symbols-outlined">auto_awesome</span></span><span class="tile-label" data-i18n="aiSectionTitle">AI Draw</span></a>
+      <a class="tile" href="draw.html"><span class="tile-icon g-teal"><span class="material-symbols-outlined">layers</span></span><span class="tile-label" data-i18n="layersTitle">Layers</span></a>
+    </div>
+    <button class="round-btn tiles-next" type="button" data-scroll="#tiles" data-dir="1" aria-label="Next"><span class="material-symbols-outlined">chevron_right</span></button>
+  </section>
+
+  <section class="latest" id="latest">
+    <h2 class="latest-title wrap"><span class="dark" data-i18n="lpLatestA">The latest.</span> <span class="gray" data-i18n="lpLatestB">Take a look at what's new.</span></h2>
+
+    <div class="cards" id="cards">
+
+      <article class="card card-dark" id="ai">
+        <div class="card-copy">
+          <p class="eyebrow" data-i18n="lpEyeNew">NEW</p>
+          <h3 class="card-title" data-i18n="aiSectionTitle">AI Draw</h3>
+          <p class="card-text" data-i18n="lpAiDesc">Describe it, or hand over a rough sketch. Aura finishes it in any style, from watercolor to Van Gogh.</p>
+          <a class="card-link" href="draw.html"><span data-i18n="lpTryIt">Try it</span><span class="material-symbols-outlined">chevron_right</span></a>
+        </div>
+        <div class="card-visual v-ai" aria-hidden="true">
+          <div class="ai-orb"></div>
+          <div class="ai-art">
+            <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="aiSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1147"/><stop offset=".5" stop-color="#8e4bdc"/><stop offset="1" stop-color="#ff9a6a"/></linearGradient>
+              </defs>
+              <rect width="320" height="200" fill="url(#aiSky)"/>
+              <circle cx="224" cy="104" r="34" fill="#fff0c2"/>
+              <path d="M0 130 L60 96 L104 120 L160 80 L222 124 L270 102 L320 126 V200 H0Z" fill="#2b1466" opacity=".9"/>
+              <path d="M0 156 L70 128 L128 150 L196 118 L262 150 L320 134 V200 H0Z" fill="#170a3a"/>
+            </svg>
+          </div>
+          <div class="ai-bar">
+            <span class="material-symbols-outlined icon-fill ai-spark">auto_awesome</span>
+            <span class="ai-typed">A fox in the snow, watercolor</span>
+            <span class="ai-go">AI Draw</span>
           </div>
         </div>
+      </article>
 
-        <div class="opt" data-opt="size">
-          <label class="field-label"><span data-i18n="brushSizeLabel">Brush Size</span><span class="field-value" id="sizeVal">10px</span></label>
-          <input type="range" id="sizeSlider" min="1" max="100" value="10">
+      <article class="card card-light" id="critics">
+        <div class="card-copy">
+          <p class="eyebrow" data-i18n="lpEyeNew">NEW</p>
+          <h3 class="card-title" data-i18n="lpCriticsTitle">Art Critics</h3>
+          <p class="card-text" data-i18n="lpCriticsDesc">Submit a drawing and three AI critics weigh in, each with their own taste and opinions.</p>
+          <a class="card-link" href="draw.html"><span data-i18n="lpTryIt">Try it</span><span class="material-symbols-outlined">chevron_right</span></a>
         </div>
-
-        <div class="opt" data-opt="opacity">
-          <label class="field-label"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="opacityVal">100%</span></label>
-          <input type="range" id="opacitySlider" min="1" max="100" value="100">
+        <div class="card-visual v-critics" aria-hidden="true">
+          <div class="quote q1">
+            <span class="avatar a-amber">W</span>
+            <div><p class="who">Walt <span>retired sign painter</span></p><p class="stars">★★★★☆</p><p class="say">Reads fine from across the room. Those wobbly arms? Masking tape fixes that.</p></div>
+          </div>
+          <div class="quote q2">
+            <span class="avatar a-pink">L</span>
+            <div><p class="who">Lucille <span>art blogger</span></p><p class="stars">★★★☆☆</p><p class="say">House, sun, hill, stick guy. Done before lunch.</p></div>
+          </div>
+          <div class="quote q3">
+            <span class="avatar a-teal">H</span>
+            <div><p class="who">Hana <span>art teacher</span></p><p class="stars">★★★★☆</p><p class="say">I keep staring at that zigzag. Wind? Birds? Tell me!</p></div>
+          </div>
         </div>
+      </article>
 
-        <div class="opt" data-opt="shapefill">
-          <label class="switch-row" id="shapeFillToggle-row">
-            <span data-i18n="shapeFillDesc">Fill shapes when drawing</span>
-            <span class="switch"><input type="checkbox" id="shapeFillToggle"><span class="switch-track"></span></span>
-          </label>
+      <article class="card card-dark" id="gallery">
+        <div class="card-copy">
+          <p class="eyebrow" data-i18n="lpEyeCommunity">COMMUNITY</p>
+          <h3 class="card-title" data-i18n="galleryTitle">Community Gallery</h3>
+          <p class="card-text" data-i18n="lpGalleryDesc">Post your work, collect likes and comments, and see what people around the world are making.</p>
+          <a class="card-link" href="gallery.html"><span data-i18n="lpBrowseGallery">Browse the gallery</span><span class="material-symbols-outlined">chevron_right</span></a>
         </div>
-      </div>
-    </div>
-
-    <div class="flyout" data-flyout="ai">
-      <h2 class="panel-title ai-title"><span class="material-symbols-outlined icon-fill">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></h2>
-      <label class="field-label" for="textToolInput" data-i18n="promptLabel">Prompt</label>
-      <input type="text" id="textToolInput" data-i18n-placeholder="promptPlaceholder" placeholder="Text to stamp on the canvas, or describe what you want AI to draw">
-      <label class="field-label" for="themeSelect" data-i18n="themeLabel">Theme</label>
-      <select id="themeSelect">
-        <option value="" data-i18n="theme_none">No theme</option>
-        <optgroup label="Moods" data-i18n-label="theme_group_moods">
-          <option value="calm">Calm</option>
-          <option value="energetic">Energetic</option>
-          <option value="melancholy">Melancholy</option>
-          <option value="joyful">Joyful</option>
-          <option value="mysterious">Mysterious</option>
-        </optgroup>
-        <optgroup label="General Styles" data-i18n-label="theme_group_general">
-          <option value="realistic" data-i18n="theme_realistic">Realistic</option>
-          <option value="cartoon" data-i18n="theme_cartoon">Cartoon</option>
-          <option value="anime" data-i18n="theme_anime">Anime</option>
-          <option value="watercolor" data-i18n="theme_watercolor">Watercolor</option>
-          <option value="oil_painting" data-i18n="theme_oil_painting">Oil Painting</option>
-          <option value="pencil_sketch" data-i18n="theme_pencil_sketch">Pencil Sketch</option>
-          <option value="pixel_art" data-i18n="theme_pixel_art">Pixel Art</option>
-          <option value="3d_render" data-i18n="theme_3d_render">3D Render</option>
-          <option value="pop_art" data-i18n="theme_pop_art">Pop Art</option>
-          <option value="fantasy" data-i18n="theme_fantasy">Fantasy Art</option>
-          <option value="cyberpunk" data-i18n="theme_cyberpunk">Cyberpunk</option>
-          <option value="minimalist" data-i18n="theme_minimalist">Minimalist</option>
-        </optgroup>
-        <optgroup label="Famous Painter Styles" data-i18n-label="theme_group_painters">
-          <option value="van_gogh" data-i18n="theme_van_gogh">Van Gogh</option>
-          <option value="monet" data-i18n="theme_monet">Claude Monet</option>
-          <option value="picasso" data-i18n="theme_picasso">Picasso</option>
-          <option value="dali" data-i18n="theme_dali">Salvador Dalí</option>
-          <option value="klimt" data-i18n="theme_klimt">Gustav Klimt</option>
-          <option value="munch" data-i18n="theme_munch">Edvard Munch</option>
-          <option value="hokusai" data-i18n="theme_hokusai">Hokusai</option>
-          <option value="da_vinci" data-i18n="theme_da_vinci">Leonardo da Vinci</option>
-          <option value="vermeer" data-i18n="theme_vermeer">Johannes Vermeer</option>
-          <option value="rembrandt" data-i18n="theme_rembrandt">Rembrandt</option>
-          <option value="matisse" data-i18n="theme_matisse">Henri Matisse</option>
-          <option value="kandinsky" data-i18n="theme_kandinsky">Wassily Kandinsky</option>
-        </optgroup>
-      </select>
-      <button id="textAiBtn" class="primary ai-btn"><span data-i18n="aiDrawBtn">AI Draw / Edit</span><span class="key-hint">Enter</span></button>
-      <p id="textAiStatus" class="ai-status"></p>
-    </div>
-
-    <div class="flyout" data-flyout="mood">
-      <h2 class="panel-title" data-i18n="moodSectionTitle">Mood Palette</h2>
-      <div class="mood-buttons" id="moodButtons">
-        <button data-mood="calm">Calm</button>
-        <button data-mood="energetic">Energetic</button>
-        <button data-mood="melancholy">Melancholy</button>
-        <button data-mood="joyful">Joyful</button>
-        <button data-mood="mysterious">Mysterious</button>
-      </div>
-      <div class="swatch-row" id="swatchRow"></div>
-    </div>
-
-    <div class="flyout" data-flyout="view">
-      <h2 class="panel-title" data-i18n="viewSectionTitle">View</h2>
-      <div class="zoom-controls">
-        <button id="zoomOut" class="icon-btn"><span class="material-symbols-outlined">zoom_out</span></button>
-        <span id="zoomVal">100%</span>
-        <button id="zoomIn" class="icon-btn"><span class="material-symbols-outlined">zoom_in</span></button>
-        <button id="zoomReset" class="icon-btn"><span class="material-symbols-outlined">restart_alt</span><span data-i18n="zoomReset">Reset</span></button>
-      </div>
-    </div>
-
-  </aside>
-
-  <main class="canvas-area">
-    <div class="canvas-scroll">
-      <div class="canvas-sizer" id="canvasSizer">
-        <div class="canvas-stage" id="canvasStage">
-          <canvas id="overlayCanvas"></canvas>
+        <div class="card-visual v-gallery" aria-hidden="true">
+          <div class="mosaic">
+            <div class="m m1"><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>128</span></div>
+            <div class="m m2"><span class="ai-pill"><span class="material-symbols-outlined icon-fill">auto_awesome</span>AI</span><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>64</span></div>
+            <div class="m m3"><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>31</span></div>
+            <div class="m m4"><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>207</span></div>
+            <div class="m m5"><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>12</span></div>
+            <div class="m m6"><span class="ai-pill"><span class="material-symbols-outlined icon-fill">auto_awesome</span>AI</span><span class="heart"><span class="material-symbols-outlined icon-fill">favorite</span>89</span></div>
+          </div>
         </div>
-      </div>
-    </div>
-  </main>
+      </article>
 
-  <aside class="layers-panel">
-    <div class="layers-header">
-      <span data-i18n="layersTitle">Layers</span>
-      <div class="layers-actions">
-        <button id="clearBtn" class="icon-btn" data-i18n-title="clearTitle" title="Clear current layer"><span class="material-symbols-outlined">layers_clear</span></button>
-        <button id="clearAllBtn" class="icon-btn danger" data-i18n-title="clearAllTitle" title="Erase all layers"><span class="material-symbols-outlined">delete_sweep</span></button>
-        <button id="addLayerBtn" class="icon-btn" data-i18n-title="addLayerTitle" title="Add new layer"><span class="material-symbols-outlined">add</span></button>
-      </div>
-    </div>
-    <ul id="layersList"></ul>
-  </aside>
-
-</div>
-
-<div id="critiqueModal" class="modal-overlay hidden">
-  <div class="modal-card">
-    <button id="critiqueCloseBtn" class="icon-btn modal-close" data-i18n-title="critiqueCloseTitle" title="Close"><span class="material-symbols-outlined">close</span></button>
-
-    <div id="critiqueLoading" class="critique-loading">
-      <div class="spinner"></div>
-      <p data-i18n="critiqueLoading">The critic is viewing your artwork...</p>
-    </div>
-
-    <div id="critiqueContent" class="critique-content hidden">
-      <p class="critique-eyebrow" data-i18n="critiqueEyebrow">The AI Critic's Review</p>
-      <div id="critiqueTabs" class="critique-tabs"></div>
-      <p id="critiqueByline" class="critique-byline"></p>
-      <h2 id="critiqueTitle" class="critique-title"></h2>
-      <div id="critiqueRating" class="critique-rating"></div>
-      <p id="critiqueBody" class="critique-body"></p>
-      <div class="critique-columns">
-        <div>
-          <h3 data-i18n="critiqueStrengths">👍 Strengths</h3>
-          <ul id="critiqueStrengths"></ul>
+      <article class="card card-light" id="styles">
+        <div class="card-copy">
+          <p class="eyebrow" data-i18n="lpEyeStudio">STUDIO</p>
+          <h3 class="card-title" data-i18n="lpStylesTitle">30+ Styles</h3>
+          <p class="card-text" data-i18n="lpStylesDesc">Moods, art movements and famous painters. Pick a theme and let it shape the result.</p>
+          <a class="card-link" href="draw.html"><span data-i18n="lpTryIt">Try it</span><span class="material-symbols-outlined">chevron_right</span></a>
         </div>
-        <div>
-          <h3 data-i18n="critiqueGrowth">🌱 Room to Grow</h3>
-          <ul id="critiqueGrowth"></ul>
+        <div class="card-visual v-styles" aria-hidden="true">
+          <span class="chip c1">Van Gogh</span><span class="chip c2">Watercolor</span><span class="chip c3">Hokusai</span>
+          <span class="chip c4">Anime</span><span class="chip c5">Klimt</span><span class="chip c6">Pixel art</span>
+          <span class="chip c7">Monet</span><span class="chip c8">Cyberpunk</span><span class="chip c9">Pop art</span>
+          <span class="chip c10">Picasso</span><span class="chip c11">Oil painting</span><span class="chip c12">Pencil sketch</span>
+        </div>
+      </article>
+
+      <article class="card card-dark" id="layers">
+        <div class="card-copy">
+          <p class="eyebrow" data-i18n="lpEyeStudio">STUDIO</p>
+          <h3 class="card-title" data-i18n="lpLayersTitle">Real layers</h3>
+          <p class="card-text" data-i18n="lpLayersDesc">Layers, opacity, undo and zoom, everything you expect from a real drawing tool, right in your browser.</p>
+          <a class="card-link" href="draw.html"><span data-i18n="lpTryIt">Try it</span><span class="material-symbols-outlined">chevron_right</span></a>
+        </div>
+        <div class="card-visual v-layers" aria-hidden="true">
+          <div class="lay l3"><span class="material-symbols-outlined">visibility</span>Sketch</div>
+          <div class="lay l2"><span class="material-symbols-outlined">visibility</span>Color</div>
+          <div class="lay l1"><span class="material-symbols-outlined">visibility</span>Sky</div>
+        </div>
+      </article>
+
+    </div>
+
+    <div class="pager wrap">
+      <button class="round-btn" type="button" data-scroll="#cards" data-dir="-1" aria-label="Previous"><span class="material-symbols-outlined">chevron_left</span></button>
+      <button class="round-btn" type="button" data-scroll="#cards" data-dir="1" aria-label="Next"><span class="material-symbols-outlined">chevron_right</span></button>
+    </div>
+  </section>
+
+  <section class="show" id="studio">
+    <div class="show-head wrap">
+      <h2 class="show-title" data-i18n="lpShowTitle">Your canvas. Your pace.</h2>
+      <p class="show-sub" data-i18n="lpShowSub">A clean studio that stays out of your way. Sketch freely, then let AI take it further when you want it to.</p>
+    </div>
+    <div class="show-stage">
+      <div class="aura-glow" aria-hidden="true"></div>
+      <div class="mock" aria-hidden="true">
+        <div class="mock-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="mock-brand"><span class="brand-mark"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c.6 4.3 3.7 7.4 8 8-4.3.6-7.4 3.7-8 8-.6-4.3-3.7-7.4-8-8 4.3-.6 7.4-3.7 8-8z"/></svg></span>Project Aura</span>
+          <span class="mock-seg"><b>Draw</b><i>Gallery</i></span>
+          <span class="mock-actions"><span class="pill">Export</span><span class="pill blue">Post</span></span>
+        </div>
+        <div class="mock-body">
+          <div class="mock-rail">
+            <span class="on"><span class="material-symbols-outlined">brush</span></span>
+            <span><span class="material-symbols-outlined">ink_eraser</span></span>
+            <span><span class="material-symbols-outlined">rectangle</span></span>
+            <span><span class="material-symbols-outlined">circle</span></span>
+            <span><span class="material-symbols-outlined">format_color_fill</span></span>
+            <span><span class="material-symbols-outlined">colorize</span></span>
+            <span><span class="material-symbols-outlined">title</span></span>
+            <hr>
+            <span class="ai"><span class="material-symbols-outlined">auto_awesome</span></span>
+            <span><span class="material-symbols-outlined">palette</span></span>
+          </div>
+          <div class="mock-canvas">
+            <div class="mock-art">
+              <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id="mkSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#241052"/><stop offset=".42" stop-color="#9b4de0"/><stop offset=".72" stop-color="#ff7a59"/><stop offset="1" stop-color="#ffd27a"/>
+                  </linearGradient>
+                </defs>
+                <rect width="800" height="500" fill="url(#mkSky)"/>
+                <g fill="#fff" opacity=".85"><circle cx="90" cy="60" r="2"/><circle cx="220" cy="110" r="1.6"/><circle cx="340" cy="48" r="2"/><circle cx="470" cy="90" r="1.5"/><circle cx="690" cy="62" r="2"/><circle cx="610" cy="130" r="1.6"/></g>
+                <circle cx="560" cy="290" r="92" fill="#fff1c9"/>
+                <path d="M0 330 L120 252 L214 312 L336 222 L474 322 L566 282 L694 342 L800 292 V500 H0Z" fill="#3b1d78" opacity=".88"/>
+                <path d="M0 384 L150 312 L262 372 L402 302 L544 382 L684 332 L800 392 V500 H0Z" fill="#241048"/>
+                <rect y="410" width="800" height="90" fill="#150a2e"/>
+                <g stroke="#ffd9a0" stroke-width="3" stroke-linecap="round" opacity=".7"><path d="M470 430 H650"/><path d="M500 448 H620"/><path d="M530 464 H590"/></g>
+                <path d="M120 150 C170 118 220 118 262 150" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+              </svg>
+            </div>
+          </div>
+          <div class="mock-layers">
+            <p>Layers</p>
+            <div class="ml on"><span class="th t1"></span>Sketch</div>
+            <div class="ml"><span class="th t2"></span>Color</div>
+            <div class="ml"><span class="th t3"></span>Background</div>
+          </div>
         </div>
       </div>
     </div>
+  </section>
 
-    <p id="critiqueError" class="ai-status error hidden"></p>
+  <section class="steps wrap">
+    <h2 class="steps-title" data-i18n="lpStepsTitle">How it works</h2>
+    <div class="steps-grid">
+      <div class="step">
+        <span class="step-icon g-blue"><span class="material-symbols-outlined">brush</span></span>
+        <h3 data-i18n="lpStep1">Sketch</h3>
+        <p data-i18n="lpStep1d">Draw with brushes, shapes and layers.</p>
+      </div>
+      <div class="step">
+        <span class="step-icon g-ai"><span class="material-symbols-outlined">auto_awesome</span></span>
+        <h3 data-i18n="lpStep2">Refine</h3>
+        <p data-i18n="lpStep2d">Ask AI to finish it in the style you pick.</p>
+      </div>
+      <div class="step">
+        <span class="step-icon g-green"><span class="material-symbols-outlined">public</span></span>
+        <h3 data-i18n="lpStep3">Share</h3>
+        <p data-i18n="lpStep3d">Post it to the gallery or hear what the critics think.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta wrap">
+    <h2 class="cta-title" data-i18n="lpCtaTitle">Ready when you are.</h2>
+    <p class="cta-sub" data-i18n="lpCtaSub">It's free to start. Sign in and draw.</p>
+    <div class="cta-row">
+      <a class="btn-blue" id="ctaMain" href="draw.html" data-i18n="lpStartDrawing">Start drawing</a>
+      <a class="link-arrow" href="gallery.html"><span data-i18n="lpBrowseGallery">Browse the gallery</span><span class="material-symbols-outlined">chevron_right</span></a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-inner wrap">
+    <p>© 2026 Project Aura. <span data-i18n="lpFooter">Made for people who like to draw.</span></p>
+    <p class="foot-links">
+      <a href="draw.html" data-i18n="lpNavStudio">Studio</a>
+      <a href="gallery.html" data-i18n="navGallery">Gallery</a>
+      <a href="login.html" id="footCta" data-i18n="lpSignIn">Sign in</a>
+    </p>
   </div>
-</div>
-
-<div id="toast" class="toast hidden"></div>
+</footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/i18n.js"></script>
-<script src="js/toast.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/app.js"></script>
+<script src="js/landing.js"></script>
 </body>
 </html>

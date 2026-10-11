@@ -1,0 +1,50 @@
+/* One source of truth for color, type and shape, shared by every page. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-0: #f5f5f7;   /* page and workspace */
+  --bg-1: #ffffff;   /* panels, cards */
+  --bg-2: #f5f5f7;   /* inputs and quiet fills on white */
+  --bg-3: #ececf0;   /* hover */
+  --bg-4: #dcdce1;   /* pressed, slider tracks */
+  --fill: rgba(0, 0, 0, 0.05);        /* buttons, work on white or gray */
+  --fill-hover: rgba(0, 0, 0, 0.09);
+  --fill-active: rgba(0, 0, 0, 0.13);
+
+  /* Lines */
+  --border: rgba(0, 0, 0, 0.16);
+  --border-soft: rgba(0, 0, 0, 0.09);
+
+  /* Text */
+  --text: #1d1d1f;
+  --text-dim: #6e6e73;
+  --text-faint: #86868b;
+
+  /* Accent: Apple blue */
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-press: #006edb;
+  --accent-text: #0066cc;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --accent-ring: rgba(0, 113, 227, 0.35);
+
+  /* Status and small accents */
+  --danger: #d70015;
+  --success: #248a3d;
+  --green: #34c759;
+  --orange: #bf4800;
+
+  /* The only gradient: reserved for the brand mark and AI features */
+  --gradient-brand: linear-gradient(135deg, #0a84ff 0%, #bf5af2 52%, #ff375f 100%);
+  --gradient-brand-anim: var(--gradient-brand);
+
+  /* Shape */
+  --radius: 18px;
+  --radius-sm: 10px;
+  --shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--border-soft);
+  --topbar-h: 52px;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Pretendard", "Segoe UI", "Malgun Gothic", "Helvetica Neue", Arial, sans-serif;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}

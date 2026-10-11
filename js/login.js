@@ -65,7 +65,7 @@
       } else {
         await firebase.auth().createUserWithEmailAndPassword(email, password);
       }
-      window.location.href = 'index.html';
+      window.location.href = 'draw.html';
     } catch (err) {
       showError(err);
     } finally {
@@ -80,7 +80,7 @@
     const provider = new firebase.auth.GoogleAuthProvider();
     try {
       await firebase.auth().signInWithPopup(provider);
-      window.location.href = 'index.html';
+      window.location.href = 'draw.html';
     } catch (err) {
       if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request') {
         showError(err);
@@ -97,6 +97,6 @@
   firebase.auth().getRedirectResult().catch(showError);
 
   firebase.auth().onAuthStateChanged(user => {
-    if (user) window.location.href = 'index.html';
+    if (user) window.location.href = 'draw.html';
   });
 })();
