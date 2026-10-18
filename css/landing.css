@@ -491,8 +491,8 @@ a { color: inherit; }
   padding: 9px 16px;
   color: #1d1d1f;
 }
-.chip:nth-child(odd) { transform: rotate(-1.6deg); }
-.chip:nth-child(even) { transform: rotate(1.4deg); }
+.chip { --r: -1.6deg; transform: rotate(var(--r)); }
+.chip:nth-child(even) { --r: 1.4deg; }
 .c1 { background: #ffe9a8; } .c2 { background: #cfeaff; } .c3 { background: #d6f0e6; }
 .c4 { background: #ffd3e1; } .c5 { background: #ffe0b0; } .c6 { background: #e2dcff; }
 .c7 { background: #cdeedd; } .c8 { background: #1d1d1f; color: #fff; } .c9 { background: #ffd0d0; }
@@ -643,7 +643,8 @@ a { color: inherit; }
   font-size: 11.5px;
 }
 .ml.on { background: var(--accent-soft); }
-.ml.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
+.ml::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); opacity: 0; transform: scaleY(.4); transition: opacity .25s ease, transform .3s cubic-bezier(.2, 1.2, .3, 1); }
+.ml.on::before { opacity: 1; transform: none; }
 .th { width: 38px; height: 26px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .t1 { background: linear-gradient(135deg, #fff 40%, #d9d9de); }
 .t2 { background: linear-gradient(135deg, #ffd27a, #ff7a59 55%, #bf5af2); }
@@ -732,6 +733,187 @@ html.js .reveal {
 }
 html.js .reveal.in { opacity: 1; transform: none; }
 
+/* ---------- Motion ---------- */
+@keyframes letter-up {
+  from { opacity: 0; transform: translateY(.5em) rotate(5deg); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes tile-in { from { opacity: 0; transform: translateY(24px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes float-y { from { translate: 0 0; } to { translate: 0 -7px; } }
+@keyframes chip-bob {
+  from { transform: translateY(0) rotate(var(--r)); }
+  to { transform: translateY(-6px) rotate(calc(var(--r) * -.5)); }
+}
+@keyframes caret { 50% { opacity: 0; } }
+@keyframes heart-beat {
+  0%, 55%, 100% { transform: scale(1); }
+  12% { transform: scale(1.4); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.22); }
+}
+@keyframes quote-in { from { opacity: 0; transform: translateY(20px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes lay-in { from { opacity: 0; transform: translateY(-36px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes mk-draw {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  3% { opacity: .95; }
+  22% { stroke-dashoffset: 0; }
+  76% { stroke-dashoffset: 0; opacity: .95; }
+  90% { stroke-dashoffset: 0; opacity: 0; }
+  100% { stroke-dashoffset: 1; opacity: 0; }
+}
+@keyframes art-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes orb-breathe {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) scale(1.1); }
+}
+@keyframes art-float {
+  from { transform: rotate(3deg) translateY(0); }
+  to { transform: rotate(5deg) translateY(-9px); }
+}
+
+/* Opening sequence: the word mark rises letter by letter, then the rest follows */
+html.js .store-title .ch {
+  display: inline-block;
+  animation: letter-up .95s cubic-bezier(.2, .9, .25, 1.05) backwards;
+  animation-delay: calc(var(--i) * 80ms + 120ms);
+}
+html.js .store-tag { animation: rise .8s cubic-bezier(.2, .8, .2, 1) .5s backwards; }
+html.js .store-side .link-arrow { animation: rise .8s cubic-bezier(.2, .8, .2, 1) backwards; }
+html.js .store-side .link-arrow:nth-of-type(1) { animation-delay: .62s; }
+html.js .store-side .link-arrow:nth-of-type(2) { animation-delay: .72s; }
+
+html.js .tile {
+  animation: tile-in .75s cubic-bezier(.2, .8, .2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 65ms + .4s);
+}
+.tile:nth-child(1) { --i: 0; } .tile:nth-child(2) { --i: 1; } .tile:nth-child(3) { --i: 2; } .tile:nth-child(4) { --i: 3; }
+.tile:nth-child(5) { --i: 4; } .tile:nth-child(6) { --i: 5; } .tile:nth-child(7) { --i: 6; } .tile:nth-child(8) { --i: 7; }
+.tile-icon { transition: transform .35s cubic-bezier(.2, 1.25, .3, 1), box-shadow .3s ease; }
+.tile:hover .tile-icon {
+  transform: scale(1.07) rotate(-2.5deg);
+  box-shadow: 0 20px 36px rgba(0, 0, 0, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
+}
+.tile:active .tile-icon { transform: scale(.95); }
+
+/* Links and buttons respond to the pointer */
+.gnav-link { position: relative; }
+.gnav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.gnav-link:hover::after { transform: scaleX(1); }
+.link-arrow .material-symbols-outlined,
+.card-link .material-symbols-outlined { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.store-side .link-arrow:hover .material-symbols-outlined { transform: translate(2px, -2px); }
+.cta-row .link-arrow:hover .material-symbols-outlined,
+.card-link:hover .material-symbols-outlined { transform: translateX(3px); }
+.btn-blue { transition: background .2s ease, transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease; }
+.btn-blue:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0, 113, 227, 0.32); }
+.btn-blue:active { transform: scale(.97); }
+
+/* Cards: the artwork drifts against the pointer and a soft sheen follows it */
+.card-visual {
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, 0.13), transparent 62%);
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+.card-light::after { background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 30%), rgba(10, 132, 255, 0.07), transparent 62%); }
+.card:hover::after { opacity: 1; }
+.v-styles::before { inset: -26px; }
+
+/* AI Draw card: breathing glow, floating artwork, a prompt that types itself */
+.v-ai .ai-orb { animation: orb-breathe 5s ease-in-out infinite alternate; }
+.v-ai .ai-art {
+  animation: art-float 6.5s ease-in-out infinite alternate;
+  filter: hue-rotate(var(--hue, 0deg));
+  transition: filter 1.2s ease;
+}
+.ai-typed::after {
+  content: '';
+  display: inline-block;
+  width: 1.5px;
+  height: 1.05em;
+  margin-left: 2px;
+  background: currentColor;
+  vertical-align: -.15em;
+  animation: caret 1s steps(1) infinite;
+}
+
+/* Critics arrive one after another */
+.card.in .quote { animation: quote-in .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.card.in .q1 { animation-delay: .4s; }
+.card.in .q2 { animation-delay: .7s; }
+.card.in .q3 { animation-delay: 1s; }
+
+/* Gallery wall: tiles float, hearts beat */
+.m { animation: float-y 5.2s ease-in-out infinite alternate; }
+.m2 { animation-duration: 6.2s; animation-delay: -1.4s; }
+.m3 { animation-duration: 5.6s; animation-delay: -2.6s; }
+.m4 { animation-duration: 6.8s; animation-delay: -.8s; }
+.m5 { animation-duration: 5.9s; animation-delay: -3.2s; }
+.m6 { animation-duration: 6.4s; animation-delay: -2s; }
+.heart .material-symbols-outlined { animation: heart-beat 3.8s ease-in-out infinite; }
+.m2 .heart .material-symbols-outlined { animation-delay: .6s; }
+.m3 .heart .material-symbols-outlined { animation-delay: 1.3s; }
+.m4 .heart .material-symbols-outlined { animation-delay: 2s; }
+.m5 .heart .material-symbols-outlined { animation-delay: 2.6s; }
+.m6 .heart .material-symbols-outlined { animation-delay: 3.2s; }
+
+/* Style chips bob like paint dabs on water */
+.chip { animation: chip-bob 4.8s ease-in-out infinite alternate; }
+.chip:nth-child(odd) { animation-duration: 5.4s; }
+.chip:nth-child(3n) { animation-delay: -1.3s; }
+.chip:nth-child(3n+1) { animation-delay: -2.6s; }
+.chip:nth-child(3n+2) { animation-delay: -3.9s; }
+
+/* Layers fan out, and part when you point at the card */
+.card.in .lay { animation: lay-in .85s cubic-bezier(.2, .9, .25, 1.05) backwards; }
+.card.in .l1 { animation-delay: .25s; }
+.card.in .l2 { animation-delay: .45s; }
+.card.in .l3 { animation-delay: .65s; }
+.v-layers .lay { transition: transform .5s cubic-bezier(.2, .9, .25, 1.05); }
+.card:hover .l2 { transform: translateY(12px); }
+.card:hover .l1 { transform: translateY(26px); }
+
+/* The studio mock: strokes draw themselves, tools and layers take turns */
+.mk-strokes path { stroke-dasharray: 1; }
+.show-stage.in .mk-s1 { animation: mk-draw 7s ease-in-out infinite backwards; }
+.show-stage.in .mk-s2 { animation: mk-draw 7s ease-in-out 1.2s infinite backwards; }
+.show-stage.in .mk-s3 { animation: mk-draw 7s ease-in-out 2.2s infinite backwards; }
+.show-stage.in .mock-art svg { animation: art-wipe 1.5s cubic-bezier(.3, .7, .2, 1) .5s backwards; }
+.mock-rail > span { transition: background-color .25s ease, color .25s ease, transform .3s cubic-bezier(.2, 1.3, .3, 1); }
+.mock-rail .on { transform: scale(1.08); }
+.ml { transition: background-color .3s ease; }
+.aura-glow, .mock { will-change: transform; }
+
+/* How it works: steps lift on hover (translate is its own property, so it
+   doesn't fight the scroll-reveal's transform) */
+html.js .step.reveal {
+  transition: opacity .9s cubic-bezier(.2, .8, .2, 1), transform .9s cubic-bezier(.2, .8, .2, 1),
+    translate .35s cubic-bezier(.2, .9, .25, 1.05), box-shadow .35s ease;
+}
+.step:hover { translate: 0 -6px; box-shadow: 0 22px 48px rgba(0, 0, 0, 0.1); }
+.step-icon { transition: transform .4s cubic-bezier(.2, 1.3, .3, 1); }
+.step:hover .step-icon { transform: scale(1.12) rotate(-6deg); }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .gnav-link:nth-of-type(n+4) { display: none; }
@@ -752,4 +934,6 @@ html.js .reveal.in { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   html.js .reveal { opacity: 1; transform: none; }
+  .m, .chip, .heart .material-symbols-outlined, .mk-strokes path, .ai-typed::after,
+  .v-ai .ai-orb, .v-ai .ai-art, .v-ai .ai-bar::before { animation: none !important; }
 }

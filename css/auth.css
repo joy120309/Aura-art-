@@ -72,25 +72,52 @@
 }
 
 .auth-tabs {
+  position: relative;
   display: flex;
   background: var(--fill);
   border-radius: 12px;
   padding: 3px;
   margin-bottom: 22px;
 }
+/* The white pill slides between the two tabs. */
+.auth-tabs::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  transition: transform .3s cubic-bezier(.3, 1.25, .4, 1);
+}
+.auth-tabs:has(.auth-tab:nth-child(2).active)::before { transform: translateX(100%); }
 .auth-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   background: none;
   padding: 9px;
   border-radius: 10px;
   color: var(--text-dim);
   font-size: 14px;
+  transition: color .2s ease;
 }
 .auth-tab:hover { background: none; color: var(--text); }
-.auth-tab.active {
-  background: #fff;
-  color: var(--text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+.auth-tab.active { color: var(--text); }
+/* Browsers without :has() keep the plain highlighted tab. */
+@supports not selector(:has(*)) {
+  .auth-tabs::before { display: none; }
+  .auth-tab.active {
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  }
+}
+#confirmGroup { animation: auth-field-in .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes auth-field-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 #authForm label {

@@ -407,9 +407,9 @@ button.ghost:active,
   z-index: 20;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(-6px) scale(.985);
+  transform: translateX(-8px) scale(.97);
   transform-origin: left top;
-  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  transition: opacity .14s ease, transform .3s cubic-bezier(.2, 1.25, .3, 1), visibility .14s;
 }
 .flyout.open {
   opacity: 1;
@@ -1175,6 +1175,84 @@ button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightn
   color: var(--text);
 }
 .critique-columns li { margin-bottom: 4px; }
+
+/* ---------- Motion ---------- */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in {
+  0% { transform: scale(.82); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.65); }
+  100% { transform: scale(1.2); }
+}
+@keyframes layer-enter {
+  from { opacity: 0; transform: translateX(-12px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes star-pop {
+  0% { opacity: 0; transform: scale(.3) rotate(-30deg); }
+  65% { opacity: 1; transform: scale(1.3) rotate(6deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes swap-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The studio settles in on load. Animations here use `backwards` fill so no
+   lingering transform turns these into stacking contexts above the flyouts. */
+.tool-rail { animation: rise-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.canvas-area { animation: fade-in .5s ease .08s backwards; }
+.layers-panel { animation: rise-in .45s cubic-bezier(.2, .8, .2, 1) .1s backwards; }
+
+/* Picking a tool: the icon pops */
+.tool-btn.active .tool-icon { animation: pop-in .32s cubic-bezier(.3, 1.5, .5, 1); }
+.rail-btn:active .material-symbols-outlined { transform: scale(.88); }
+.rail-btn .material-symbols-outlined { transition: transform .12s ease; }
+
+/* A new layer slides into the list */
+.layer-item.enter { animation: layer-enter .32s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+
+/* Gallery */
+.gallery-hero { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.post-card { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.post-card:nth-child(12n+2) { animation-delay: .04s; }
+.post-card:nth-child(12n+3) { animation-delay: .08s; }
+.post-card:nth-child(12n+4) { animation-delay: .12s; }
+.post-card:nth-child(12n+5) { animation-delay: .16s; }
+.post-card:nth-child(12n+6) { animation-delay: .2s; }
+.post-card:nth-child(12n+7) { animation-delay: .24s; }
+.post-card:nth-child(12n+8) { animation-delay: .28s; }
+.post-card:nth-child(12n+9) { animation-delay: .32s; }
+.post-card:nth-child(12n+10) { animation-delay: .36s; }
+.post-card:nth-child(12n+11) { animation-delay: .4s; }
+.post-card:nth-child(12n) { animation-delay: .44s; }
+.like-btn.liked .heart { animation: heart-pop .38s cubic-bezier(.3, 1.4, .5, 1); }
+.like-btn:active .heart { transform: scale(.82); }
+
+/* Critic reviews: stars pop one after another; switching critics re-plays the swap */
+.critique-rating i {
+  display: inline-block;
+  font-style: normal;
+  animation: star-pop .45s cubic-bezier(.3, 1.4, .5, 1) backwards;
+  animation-delay: calc(var(--k) * 80ms + 120ms);
+}
+.critique-content.swap .critique-byline,
+.critique-content.swap .critique-title,
+.critique-content.swap .critique-rating,
+.critique-content.swap .critique-body,
+.critique-content.swap .critique-columns { animation: swap-in .34s cubic-bezier(.2, .8, .2, 1) backwards; }
+.critique-content.swap .critique-title { animation-delay: .04s; }
+.critique-content.swap .critique-rating { animation-delay: .08s; }
+.critique-content.swap .critique-body { animation-delay: .12s; }
+.critique-content.swap .critique-columns { animation-delay: .18s; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {

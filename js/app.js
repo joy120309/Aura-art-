@@ -43,6 +43,11 @@
     return layers.find(l => l.id === activeLayerId) || null;
   }
 
+  // Only a layer the user just added slides into the list; restoring a saved
+  // drawing shouldn't animate every row.
+  let animateNewLayer = false;
+  let enterLayerId = null;
+
   function createLayer(name, fillWhite) {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
@@ -58,6 +63,7 @@
     layers.push(layer);
     stage.insertBefore(canvas, overlayCanvas);
     activeLayerId = id;
+    if (animateNewLayer) enterLayerId = id;
     renderLayersList();
     return layer;
   }
@@ -94,7 +100,7 @@
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i];
       const li = document.createElement('li');
-      li.className = 'layer-item' + (layer.id === activeLayerId ? ' active' : '');
+      li.className = 'layer-item' + (layer.id === activeLayerId ? ' active' : '') + (layer.id === enterLayerId ? ' enter' : '');
       li.dataset.id = layer.id;
       li.innerHTML = `
         <input type="checkbox" class="vis-toggle" ${layer.visible ? 'checked' : ''} title="${t('layerVisTitle')}">
@@ -105,6 +111,7 @@
       `;
       layersList.appendChild(li);
     }
+    enterLayerId = null;
     refreshThumbs();
     syncRangeFills(layersList);
   }
@@ -179,7 +186,9 @@
   });
 
   document.getElementById('addLayerBtn').addEventListener('click', () => {
+    animateNewLayer = true;
     createLayer();
+    animateNewLayer = false;
     scheduleAutoSave();
   });
 
@@ -493,13 +502,18 @@
     document.getElementById('critiqueByline').textContent = c.critic || '';
     document.getElementById('critiqueTitle').textContent = c.title || t('critiqueUntitled');
     document.getElementById('critiqueRating').innerHTML =
-      '★'.repeat(filledStars) + '☆'.repeat(5 - filledStars) + `<span>${rating}/10</span>`;
+      Array.from({ length: 5 }, (_, k) => `<i style="--k:${k}">${k < filledStars ? '★' : '☆'}</i>`).join('') +
+      `<span>${rating}/10</span>`;
     document.getElementById('critiqueBody').textContent = c.critique || '';
     const hasStrengths = renderCritiqueList(document.getElementById('critiqueStrengths'), c.strengths);
     const hasGrowth = renderCritiqueList(document.getElementById('critiqueGrowth'), c.growth_points);
     const columns = document.querySelector('.critique-columns');
     columns.classList.toggle('hidden', !hasStrengths && !hasGrowth);
     columns.classList.toggle('single', hasStrengths !== hasGrowth);
+    // Restart the entrance animation so each critic's review arrives afresh.
+    critiqueContent.classList.remove('swap');
+    void critiqueContent.offsetWidth;
+    critiqueContent.classList.add('swap');
   }
 
   function renderCritiqueTabs(critiques) {

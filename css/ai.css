@@ -330,6 +330,22 @@
 .ai-btn.busy .material-symbols-outlined { animation: spin 1s linear infinite; }
 .ai-panel .ai-status { font-size: 12.5px; margin-top: 12px; }
 
+/* ---------- Motion ---------- */
+.ai-hero { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.ai-frame { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) .06s backwards; }
+.ai-panel { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) .12s backwards; }
+.ai-idea { transition: transform .15s ease, background-color .15s ease, color .15s ease; }
+.ai-idea:hover { transform: translateY(-1px); }
+.ai-thumb.fresh { animation: pop-in .4s cubic-bezier(.3, 1.4, .5, 1); }
+/* A slow sheen slides across the Generate button when you point at it */
+.ai-panel button.primary.ai-btn,
+.ai-panel button.primary.ai-btn:hover {
+  background-size: 190% 100%;
+  transition: background-position .7s ease, filter .12s ease, transform .06s ease, opacity .12s ease;
+}
+.ai-panel button.primary.ai-btn { background-position: 0 0; }
+.ai-panel button.primary.ai-btn:hover { background-position: 100% 0; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 980px) {
   .ai-main { padding: 36px 16px 72px; }

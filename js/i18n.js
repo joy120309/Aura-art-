@@ -922,4 +922,16 @@
     initLangSwitch();
     applyI18n();
   });
+
+  // Pages cross-fade into each other (see tokens.css). That is only a nicety:
+  // when the browser skips a fade, e.g. in a background tab, ignore it quietly
+  // instead of logging an unhandled promise rejection.
+  ['pageswap', 'pagereveal'].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      if (e.viewTransition) {
+        e.viewTransition.ready.catch(() => {});
+        e.viewTransition.finished.catch(() => {});
+      }
+    });
+  });
 })();

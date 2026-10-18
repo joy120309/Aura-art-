@@ -266,13 +266,13 @@
     postLabel.textContent = t(key);
   }
 
-  function renderHistory() {
+  function renderHistory(freshId) {
     historyWrap.hidden = history.length === 0;
     historyEl.textContent = '';
     history.forEach((item) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ai-thumb' + (current && current.id === item.id ? ' active' : '');
+      btn.className = 'ai-thumb' + (current && current.id === item.id ? ' active' : '') + (item.id === freshId ? ' fresh' : '');
       btn.style.setProperty('--ar', RATIOS[item.ratio] || RATIOS.landscape);
       btn.title = item.prompt || '';
       const img = document.createElement('img');
@@ -297,7 +297,7 @@
     }
     actions.hidden = false;
     updatePostButton();
-    renderHistory();
+    renderHistory(animate ? item.id : null);
   }
 
   function showCurrentOrEmpty() {
