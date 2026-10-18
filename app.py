@@ -1,19 +1,27 @@
 import base64
+import hashlib
 import json
 import os
 import random
 import re
+import threading
+import time
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_from_directory
 
 load_dotenv()
 
 app = Flask(__name__, static_folder=".", static_url_path="")
+# The biggest legitimate body is an uploaded reference image (re-encoded by the
+# page to well under 2 MB); anything much larger is not a drawing.
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+OPENAI_IMAGES_GEN_URL = "https://api.openai.com/v1/images/generations"
 OPENAI_IMAGES_EDIT_URL = "https://api.openai.com/v1/images/edits"
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 # Tried in order; if OpenAI retires one (404 model_not_found) the next is used
@@ -255,57 +263,325 @@ def index():
     return send_from_directory(".", "index.html")
 
 
-@app.route("/api/enhance", methods=["POST"])
-def enhance():
-    if not OPENAI_API_KEY:
-        return jsonify(error="서버에 OPENAI_API_KEY 환경변수가 설정되어 있지 않습니다."), 500
+# The site is served straight from the project folder, so keep source, config
+# and dotfiles (.env, .git, ...) from being downloadable.
+_PRIVATE_SUFFIXES = (".py", ".pyc", ".yaml", ".yml", ".toml", ".env", ".md")
+_PRIVATE_FILES = {"/requirements.txt", "/.gitignore"}
 
-    data = request.get_json(silent=True) or {}
-    image_data_url = data.get("image")
-    theme = str(data.get("theme") or "")
-    extra_prompt = str(data.get("prompt") or "").strip()
 
-    if not image_data_url or "," not in image_data_url:
-        return jsonify(error="보정할 이미지가 없습니다."), 400
+@app.before_request
+def _hide_private_files():
+    path = request.path.lower()
+    if (
+        path in _PRIVATE_FILES
+        or path.endswith(_PRIVATE_SUFFIXES)
+        or any(part.startswith(".") for part in path.split("/") if part)
+    ):
+        abort(404)
 
+
+@app.errorhandler(413)
+def _too_large(_error):
+    return jsonify(code="too_large", error="That upload is too large."), 413
+
+
+# ---------------------------------------------------------------------------
+# AI Draw: describe a picture (or start from a sketch) and get an image back.
+# ---------------------------------------------------------------------------
+# Measured on this account with the same sketch: gpt-image-1 at its default
+# quality took ~75 s and returned a 3 MB PNG; gpt-image-2.5-flare at medium
+# quality takes ~9 s, looks better, and returns a ~200 KB JPEG. Models are tried
+# in order and one that isn't available is skipped for good, so a retired model
+# degrades gracefully. Set IMAGE_MODEL to put a specific model first.
+IMAGE_MODELS = [
+    m for m in (os.environ.get("IMAGE_MODEL"), "gpt-image-2.5-flare", "gpt-image-1.5", "gpt-image-1") if m
+]
+_image_model_index = 0
+
+IMAGE_QUALITY = {"standard": "medium", "detailed": "high"}
+# (size for the gpt-image-2 family, size for older models). The newer family
+# takes any size in multiples of 16 from ~0.65 MP up; ~0.7 MP renders far faster
+# than the 1.5 MP sizes older models are limited to, and is plenty for a screen.
+IMAGE_SIZES = {
+    "landscape": ("1008x672", "1536x1024"),
+    "square": ("832x832", "1024x1024"),
+    "portrait": ("672x1008", "1024x1536"),
+}
+MAX_PROMPT_CHARS = 800
+MAX_REFERENCE_BYTES = 6 * 1024 * 1024
+
+# Image generation costs real money, so it is only open to signed-in users and
+# each account gets an allowance (env-tunable). The counters live in memory,
+# which is fine for the single gunicorn worker this runs on.
+AI_IMAGES_PER_HOUR = int(os.environ.get("AI_IMAGES_PER_HOUR", "30"))
+AI_IMAGES_PER_DAY = int(os.environ.get("AI_IMAGES_PER_DAY", "100"))
+_ai_slots = threading.BoundedSemaphore(int(os.environ.get("AI_MAX_CONCURRENT", "6")))
+_http = requests.Session()  # keeps the TLS connection to OpenAI warm between images
+
+IDENTITY_LOOKUP_URL = "https://identitytoolkit.googleapis.com/v1/accounts:lookup"
+_verified_tokens = {}  # sha256(id token) -> (uid, valid until)
+_verified_lock = threading.Lock()
+_usage = defaultdict(deque)  # uid -> timestamps of recent generations
+_usage_lock = threading.Lock()
+
+
+def _read_firebase_api_key():
+    key = os.environ.get("FIREBASE_API_KEY")
+    if key:
+        return key
     try:
-        image_bytes = base64.b64decode(image_data_url.split(",", 1)[1])
-    except Exception:
-        return jsonify(error="이미지 디코딩에 실패했습니다."), 400
+        with open(os.path.join(app.root_path, "js", "firebase-config.js"), encoding="utf-8") as handle:
+            match = re.search(r'apiKey:\s*"([^"]+)"', handle.read())
+    except OSError:
+        return None
+    return match.group(1) if match else None
 
-    prompt_parts = [
-        "Enhance and refine this rough digital sketch into a polished, cohesive "
-        "piece of art. Keep the original composition, subject, and colors as the "
-        "basis, but improve line quality, shading, and overall visual finish."
-    ]
-    theme_label = THEME_LABELS.get(theme)
-    if theme_label:
-        prompt_parts.append(f"Render it in the style of {theme_label}.")
-    if extra_prompt:
-        prompt_parts.append(extra_prompt)
-    prompt = " ".join(prompt_parts)
 
+FIREBASE_API_KEY = _read_firebase_api_key()
+
+
+class AuthUnavailable(Exception):
+    """Firebase could not be reached, so a sign-in could be neither confirmed nor denied."""
+
+
+def _verify_firebase_user(id_token):
+    """Returns the uid for a valid Firebase ID token, or None if it isn't one."""
+    digest = hashlib.sha256(id_token.encode("utf-8")).hexdigest()
+    now = time.time()
+    with _verified_lock:
+        cached = _verified_tokens.get(digest)
+        if cached and cached[1] > now:
+            return cached[0]
     try:
         response = requests.post(
-            OPENAI_IMAGES_EDIT_URL,
-            headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-            data={"model": "gpt-image-1", "prompt": prompt, "size": "auto", "n": "1"},
-            files={"image": ("drawing.png", image_bytes, "image/png")},
-            timeout=120,
+            IDENTITY_LOOKUP_URL, params={"key": FIREBASE_API_KEY}, json={"idToken": id_token}, timeout=10
         )
     except requests.RequestException as exc:
-        return jsonify(error=f"OpenAI 요청 중 오류가 발생했습니다: {exc}"), 502
-
+        raise AuthUnavailable(str(exc))
+    if response.status_code == 400:
+        print(f"[auth] token rejected: {response.text[:160]}")
+        return None
     if response.status_code != 200:
-        return jsonify(error=f"OpenAI API 오류 ({response.status_code}): {response.text}"), 502
+        raise AuthUnavailable(f"HTTP {response.status_code}")
+    users = response.json().get("users") or []
+    if not users or users[0].get("disabled") or not users[0].get("localId"):
+        return None
+    uid = users[0]["localId"]
+    with _verified_lock:
+        if len(_verified_tokens) > 500:
+            for stale in [k for k, v in _verified_tokens.items() if v[1] <= now]:
+                del _verified_tokens[stale]
+        _verified_tokens[digest] = (uid, now + 300)
+    return uid
 
-    result = response.json()
+
+def _claim_image_slot(uid):
+    """Counts one generation against the account's allowance.
+
+    Returns (stamp, 0) when allowed, or (None, seconds_until_allowed)."""
+    now = time.time()
+    with _usage_lock:
+        stamps = _usage[uid]
+        while stamps and now - stamps[0] >= 86400:
+            stamps.popleft()
+        if len(stamps) >= AI_IMAGES_PER_DAY:
+            return None, int(86400 - (now - stamps[0])) + 1
+        recent = [s for s in stamps if now - s < 3600]
+        if len(recent) >= AI_IMAGES_PER_HOUR:
+            return None, int(3600 - (now - recent[0])) + 1
+        stamps.append(now)
+        return now, 0
+
+
+def _release_image_slot(uid, stamp):
+    """A generation that failed shouldn't use up the account's allowance."""
+    with _usage_lock:
+        try:
+            _usage[uid].remove(stamp)
+        except ValueError:
+            pass
+
+
+def _ai_error(code, message, status, **extra):
+    response = jsonify(code=code, error=message, **extra)
+    response.status_code = status
+    if "retry_after" in extra:
+        response.headers["Retry-After"] = str(extra["retry_after"])
+    return response
+
+
+def _decode_reference(data_url):
+    """Validates an uploaded reference image; returns (bytes, mime type, extension)."""
+    match = re.match(r"^data:image/(?:png|jpeg|jpg|webp);base64,", data_url)
+    if not match:
+        raise ValueError("not an image data URL")
+    raw = base64.b64decode(data_url[match.end():], validate=True)
+    if len(raw) > MAX_REFERENCE_BYTES:
+        raise ValueError("reference image too large")
+    # Trust the file's own signature, not the label the browser put on it.
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return raw, "image/png", "png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return raw, "image/jpeg", "jpg"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return raw, "image/webp", "webp"
+    raise ValueError("unsupported image type")
+
+
+def _sentence(text):
+    text = text.strip()
+    return text if not text or text[-1] in ".!?…。！？" else text + "."
+
+
+def _image_prompt(instruction, theme, has_reference):
+    parts = []
+    if has_reference:
+        parts.append(
+            "Turn the attached image into a finished, polished piece of artwork. Keep its "
+            "composition, subjects, layout and main colors unless the instruction says otherwise."
+        )
+        parts.append("Instruction: " + _sentence(instruction or "Polish it and bring it to life"))
+    else:
+        parts.append(_sentence(instruction))
+    style = THEME_LABELS.get(theme)
+    if style:
+        parts.append(f"Style: {style}.")
+    parts.append(
+        "Make it a complete, well-composed picture that fills the whole frame. Unless the "
+        "request asks for text, include no text, captions, borders, frames or watermarks."
+    )
+    return " ".join(parts)
+
+
+def _request_image(model, prompt, ratio, quality_key, reference):
+    flexible = model.startswith("gpt-image-2")
+    fields = {
+        "model": model,
+        "prompt": prompt,
+        "size": IMAGE_SIZES[ratio][0 if flexible else 1],
+        "quality": IMAGE_QUALITY[quality_key],
+        "n": 1,
+        "output_format": "jpeg",
+        "output_compression": 90,
+    }
+    headers = {"Authorization": f"Bearer {OPENAI_API_KEY}"}
+    timeout = (10, 150)
+    if reference:
+        raw, mime, ext = reference
+        return _http.post(
+            OPENAI_IMAGES_EDIT_URL,
+            headers=headers,
+            data={key: str(value) for key, value in fields.items()},
+            files={"image": (f"reference.{ext}", raw, mime)},
+            timeout=timeout,
+        )
+    return _http.post(OPENAI_IMAGES_GEN_URL, headers=headers, json=fields, timeout=timeout)
+
+
+def _openai_error(response):
     try:
-        b64_image = result["data"][0]["b64_json"]
-    except (KeyError, IndexError):
-        return jsonify(error="OpenAI 응답에서 이미지를 찾을 수 없습니다."), 502
+        error = response.json().get("error") or {}
+    except ValueError:
+        error = {}
+    return error.get("code") or "", str(error.get("message") or response.text)[:300]
 
-    return jsonify(image=f"data:image/png;base64,{b64_image}")
+
+def _model_unavailable(response):
+    if response.status_code in (403, 404):
+        return True
+    if response.status_code == 400:
+        text = response.text.lower()
+        return "model" in text and any(
+            phrase in text for phrase in ("not found", "does not exist", "not supported", "unsupported")
+        )
+    return False
+
+
+@app.route("/api/generate", methods=["POST"])
+def generate_image():
+    global _image_model_index
+    if not OPENAI_API_KEY or not FIREBASE_API_KEY:
+        return _ai_error("unavailable", "AI drawing isn't set up on this server yet.", 503)
+
+    header = request.headers.get("Authorization", "")
+    token = header[7:].strip() if header.startswith("Bearer ") else ""
+    if not token:
+        return _ai_error("auth", "Please sign in again.", 401)
+    try:
+        uid = _verify_firebase_user(token)
+    except AuthUnavailable as exc:
+        print(f"[auth] could not verify sign-in: {exc}")
+        return _ai_error("unavailable", "Couldn't confirm your sign-in right now. Try again in a moment.", 503)
+    if not uid:
+        return _ai_error("auth", "Please sign in again.", 401)
+
+    data = request.get_json(silent=True) or {}
+    instruction = " ".join(str(data.get("prompt") or "").split())[:MAX_PROMPT_CHARS]
+    theme = str(data.get("theme") or "")
+    ratio = data.get("ratio") if data.get("ratio") in IMAGE_SIZES else "landscape"
+    quality_key = data.get("quality") if data.get("quality") in IMAGE_QUALITY else "standard"
+    reference = None
+    if data.get("image"):
+        try:
+            reference = _decode_reference(str(data["image"]))
+        except ValueError:
+            return _ai_error("bad_image", "That image couldn't be used. Try a PNG, JPEG or WebP.", 400)
+    if not instruction and not reference:
+        return _ai_error("empty", "Write a prompt first.", 400)
+
+    stamp, wait = _claim_image_slot(uid)
+    if stamp is None:
+        return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
+    if not _ai_slots.acquire(blocking=False):
+        _release_image_slot(uid, stamp)
+        return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
+
+    try:
+        prompt = _image_prompt(instruction, theme, bool(reference))
+        started = time.time()
+        response = None
+        model = None
+        for index in range(_image_model_index, len(IMAGE_MODELS)):
+            model = IMAGE_MODELS[index]
+            response = _request_image(model, prompt, ratio, quality_key, reference)
+            if response.status_code != 200 and _model_unavailable(response):
+                print(f"[image] model {model} unavailable ({response.status_code}), trying the next one")
+                _image_model_index = max(_image_model_index, index + 1)
+                continue
+            break
+
+        if response is None or (response.status_code != 200 and _model_unavailable(response)):
+            _image_model_index = 0  # every model failed; start over from the best one next time
+            _release_image_slot(uid, stamp)
+            return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
+
+        if response.status_code != 200:
+            code, message = _openai_error(response)
+            print(f"[image] OpenAI error {response.status_code} {code}: {message}")
+            _release_image_slot(uid, stamp)
+            if code in ("moderation_blocked", "content_policy_violation"):
+                return _ai_error("blocked", "That prompt can't be turned into an image.", 422)
+            if code in ("insufficient_quota", "billing_hard_limit_reached"):
+                return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
+            if response.status_code == 429:
+                return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
+            return _ai_error("failed", "The image couldn't be generated. Try again.", 502, detail=message[:200])
+
+        try:
+            b64_image = response.json()["data"][0]["b64_json"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            _release_image_slot(uid, stamp)
+            return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
+
+        seconds = time.time() - started
+        print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {'edit' if reference else 'text'} {seconds:.1f}s")
+        return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1))
+    except requests.RequestException as exc:
+        print(f"[image] request failed: {exc!r}")
+        _release_image_slot(uid, stamp)
+        return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
+    finally:
+        _ai_slots.release()
 
 
 def _clean_text(value, lang, limit):

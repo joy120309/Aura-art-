@@ -24,7 +24,6 @@
   let opacity = 100;
   let shapeFill = false;
   let zoom = 1;
-  let usedAI = false;
 
   let isDrawing = false;
   let startX = 0, startY = 0, lastX = 0, lastY = 0;
@@ -444,7 +443,7 @@
         authorUid: user.uid,
         authorEmail: user.email || '',
         imageUrl,
-        usedAI,
+        usedAI: false,
         likeCount: 0,
         commentCount: 0,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -573,7 +572,7 @@
     ellipse: ['color', 'size', 'opacity', 'shapefill'],
     fill: ['color', 'opacity'],
     eyedropper: ['color'],
-    text: ['color', 'size', 'opacity']
+    text: ['text', 'color', 'size', 'opacity']
   };
   const toolPanelTitle = document.getElementById('toolPanelTitle');
   const optEls = document.querySelectorAll('.opts .opt');
@@ -597,9 +596,15 @@
     return document.querySelector(`.flyout[data-flyout="${name}"]`).classList.contains('open');
   }
 
-  // The Text tool stamps whatever's in the AI prompt field onto the canvas,
-  // so it needs THAT flyout open (not the brush one) to actually be usable.
-  const TOOL_FLYOUT = { text: 'ai' };
+  const textToolInput = document.getElementById('textToolInput');
+
+  // The Text tool stamps whatever is typed in its field onto the canvas, so
+  // picking the tool puts the cursor there (after the flyout is visible, or
+  // the focus silently fails).
+  function focusTextInput() {
+    textToolInput.focus();
+    requestAnimationFrame(() => textToolInput.focus());
+  }
 
   function selectTool(tool) {
     currentTool = tool;
@@ -610,16 +615,24 @@
   toolButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const tool = btn.dataset.tool;
-      const targetFlyout = TOOL_FLYOUT[tool] || 'brush';
-      const alreadyOpen = currentTool === tool && isFlyoutOpen(targetFlyout);
+      const alreadyOpen = currentTool === tool && isFlyoutOpen('brush');
       selectTool(tool);
       if (alreadyOpen) {
         closeFlyouts();
       } else {
-        openFlyout(targetFlyout);
-        if (tool === 'text') requestAnimationFrame(() => document.getElementById('textToolInput').focus());
+        openFlyout('brush');
+        if (tool === 'text') focusTextInput();
       }
     });
+  });
+
+  // Enter means "done typing": close the panel so the next click lands on the canvas.
+  textToolInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      textToolInput.blur();
+      closeFlyouts();
+    }
   });
 
   railButtons.forEach(btn => {
@@ -676,84 +689,6 @@
       sw.addEventListener('click', () => setColor(hex));
       swatchRow.appendChild(sw);
     });
-  });
-
-  // ---- AI request (shared helper for the text-prompt AI trigger) ----
-  function setStatus(el, text, kind) {
-    el.textContent = text;
-    el.className = 'ai-status' + (kind ? ' ' + kind : '');
-  }
-
-  async function runAiRequest({ prompt, theme, buttonEl, statusEl, layerName, loadingText }) {
-    buttonEl.disabled = true;
-    setStatus(statusEl, loadingText, '');
-
-    try {
-      const response = await fetch('/api/enhance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image: getFlattenedDataURL(),
-          prompt,
-          theme
-        })
-      });
-
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || `Request failed (${response.status})`);
-      }
-
-      await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          const layer = createLayer(layerName);
-          layer.ctx.drawImage(img, 0, 0, WIDTH, HEIGHT);
-          renderLayersList();
-          resolve();
-        };
-        img.onerror = () => reject(new Error(t('statusImageLoadFail')));
-        img.src = result.image;
-      });
-
-      usedAI = true;
-      scheduleAutoSave();
-      setStatus(statusEl, t('statusDone'), 'success');
-    } catch (err) {
-      setStatus(statusEl, t('statusErrorPrefix') + err.message, 'error');
-    } finally {
-      buttonEl.disabled = false;
-    }
-  }
-
-  // ---- Text-prompt AI trigger: typing an instruction and running it draws/edits directly ----
-  const textToolInput = document.getElementById('textToolInput');
-  const textAiBtn = document.getElementById('textAiBtn');
-  const themeSelect = document.getElementById('themeSelect');
-  const textAiStatus = document.getElementById('textAiStatus');
-
-  function runTextAiRequest() {
-    const txt = textToolInput.value.trim();
-    if (!txt) {
-      setStatus(textAiStatus, t('statusEnterTextFirst'), 'error');
-      return;
-    }
-    runAiRequest({
-      prompt: txt,
-      theme: themeSelect.value,
-      buttonEl: textAiBtn,
-      statusEl: textAiStatus,
-      layerName: t('aiResultLayer'),
-      loadingText: t('statusDrawing')
-    });
-  }
-
-  textAiBtn.addEventListener('click', runTextAiRequest);
-  textToolInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      runTextAiRequest();
-    }
   });
 
   // ---- Zoom ----
@@ -1018,8 +953,8 @@
     if (tool) {
       selectTool(tool);
       if (tool === 'text') {
-        openFlyout('ai');
-        requestAnimationFrame(() => document.getElementById('textToolInput').focus());
+        openFlyout('brush');
+        focusTextInput();
       }
     }
   });

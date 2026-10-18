@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Aura - AI Draw</title>
+<meta name="description" content="Project Aura AI Draw: describe what you imagine, or start from a sketch, and Aura paints it in seconds.">
+<meta name="theme-color" content="#131418">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/ai.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 4.3 3.7 7.4 8 8-4.3.6-7.4 3.7-8 8-.6-4.3-3.7-7.4-8-8 4.3-.6 7.4-3.7 8-8z"/></svg></span>
+    <span class="brand-text">Project Aura</span>
+  </a>
+  <nav class="page-nav">
+    <a href="draw.html" class="page-nav-link"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
+    <a href="ai.html" class="page-nav-link active"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></a>
+    <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
+  </nav>
+  <div class="top-actions">
+    <div class="lang-picker">
+      <span class="material-symbols-outlined lang-picker-icon">language</span>
+      <select class="lang-select" id="langSelect"></select>
+    </div>
+    <div class="user-menu" id="userMenu">
+      <button id="userBtn" class="user-btn" type="button" aria-haspopup="true" aria-expanded="false"><span id="userAvatar" class="user-avatar"></span></button>
+      <div class="user-popover">
+        <div class="user-popover-head">
+          <div class="user-popover-label" data-i18n="signedInAs">Signed in as</div>
+          <div id="userEmail" class="user-email"></div>
+        </div>
+        <button id="logoutBtn" class="menu-item" type="button"><span class="material-symbols-outlined">logout</span><span data-i18n="logout">Log out</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="page-body">
+  <main class="ai-main">
+    <div class="ai-hero">
+      <h1><span class="ai-grad" data-i18n="aiSectionTitle">AI Draw</span></h1>
+      <p data-i18n="aiSubtitle">Describe what you imagine, or start from a sketch. Aura paints it in seconds.</p>
+    </div>
+
+    <div class="ai-layout">
+      <section class="ai-stage">
+        <div class="ai-frame" id="aiFrame" data-state="empty" data-ratio="landscape" aria-busy="false">
+          <img id="aiImage" class="ai-image" alt="">
+          <div class="ai-empty">
+            <span class="material-symbols-outlined icon-fill">auto_awesome</span>
+            <strong data-i18n="aiEmptyTitle">Your artwork will appear here</strong>
+            <span data-i18n="aiEmptyHint">Write a prompt and press Generate.</span>
+          </div>
+          <div class="ai-busy" role="status">
+            <div class="ai-aura" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="ai-busy-text">
+              <span id="aiStage" class="ai-stage-text"></span>
+              <span id="aiTimer" class="ai-timer">0:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-actions" id="aiActions" hidden>
+          <button id="aiDownloadBtn" type="button"><span class="material-symbols-outlined">download</span><span data-i18n="aiDownload">Download</span></button>
+          <button id="aiEditBtn" type="button"><span class="material-symbols-outlined">brush</span><span data-i18n="aiUseAsRef">Edit this image</span></button>
+          <button id="aiPostBtn" type="button" class="primary"><span class="material-symbols-outlined">public</span><span id="aiPostLabel" data-i18n="aiPostBtn">Post to gallery</span></button>
+        </div>
+
+        <div class="ai-history" id="aiHistoryWrap" hidden>
+          <h2 data-i18n="aiHistoryTitle">Recent creations</h2>
+          <div class="ai-history-strip" id="aiHistory"></div>
+        </div>
+      </section>
+
+      <aside class="ai-panel" id="aiPanel">
+        <label class="field-label" for="aiPrompt" data-i18n="promptLabel">Prompt</label>
+        <textarea id="aiPrompt" class="ai-textarea" rows="4" maxlength="700" data-i18n-placeholder="aiPromptPlaceholder" placeholder="Describe the picture you want to see…"></textarea>
+        <div class="ai-ideas">
+          <span class="ai-ideas-label" data-i18n="aiIdeas">Ideas</span>
+          <button type="button" class="ai-idea" data-idea="aiEx1" data-i18n="aiEx1">A fox walking through an autumn forest</button>
+          <button type="button" class="ai-idea" data-idea="aiEx2" data-i18n="aiEx2">A cozy cabin in the snow at night</button>
+          <button type="button" class="ai-idea" data-idea="aiEx3" data-i18n="aiEx3">A robot tending a garden on Mars</button>
+          <button type="button" class="ai-idea" data-idea="aiEx4" data-i18n="aiEx4">An underwater city glowing with jellyfish</button>
+        </div>
+
+        <label class="field-label" for="aiStyle" data-i18n="aiStyleLabel">Style</label>
+        <select id="aiStyle">
+          <option value="" data-i18n="theme_none">No style</option>
+          <optgroup label="Moods" data-i18n-label="theme_group_moods">
+            <option value="calm" data-i18n="theme_calm">Calm</option>
+            <option value="energetic" data-i18n="theme_energetic">Energetic</option>
+            <option value="melancholy" data-i18n="theme_melancholy">Melancholy</option>
+            <option value="joyful" data-i18n="theme_joyful">Joyful</option>
+            <option value="mysterious" data-i18n="theme_mysterious">Mysterious</option>
+          </optgroup>
+          <optgroup label="General Styles" data-i18n-label="theme_group_general">
+            <option value="realistic" data-i18n="theme_realistic">Realistic</option>
+            <option value="cartoon" data-i18n="theme_cartoon">Cartoon</option>
+            <option value="anime" data-i18n="theme_anime">Anime</option>
+            <option value="watercolor" data-i18n="theme_watercolor">Watercolor</option>
+            <option value="oil_painting" data-i18n="theme_oil_painting">Oil Painting</option>
+            <option value="pencil_sketch" data-i18n="theme_pencil_sketch">Pencil Sketch</option>
+            <option value="pixel_art" data-i18n="theme_pixel_art">Pixel Art</option>
+            <option value="3d_render" data-i18n="theme_3d_render">3D Render</option>
+            <option value="pop_art" data-i18n="theme_pop_art">Pop Art</option>
+            <option value="fantasy" data-i18n="theme_fantasy">Fantasy Art</option>
+            <option value="cyberpunk" data-i18n="theme_cyberpunk">Cyberpunk</option>
+            <option value="minimalist" data-i18n="theme_minimalist">Minimalist</option>
+          </optgroup>
+          <optgroup label="Famous Painter Styles" data-i18n-label="theme_group_painters">
+            <option value="van_gogh" data-i18n="theme_van_gogh">Van Gogh</option>
+            <option value="monet" data-i18n="theme_monet">Claude Monet</option>
+            <option value="picasso" data-i18n="theme_picasso">Picasso</option>
+            <option value="dali" data-i18n="theme_dali">Salvador Dalí</option>
+            <option value="klimt" data-i18n="theme_klimt">Gustav Klimt</option>
+            <option value="munch" data-i18n="theme_munch">Edvard Munch</option>
+            <option value="hokusai" data-i18n="theme_hokusai">Hokusai</option>
+            <option value="da_vinci" data-i18n="theme_da_vinci">Leonardo da Vinci</option>
+            <option value="vermeer" data-i18n="theme_vermeer">Johannes Vermeer</option>
+            <option value="rembrandt" data-i18n="theme_rembrandt">Rembrandt</option>
+            <option value="matisse" data-i18n="theme_matisse">Henri Matisse</option>
+            <option value="kandinsky" data-i18n="theme_kandinsky">Wassily Kandinsky</option>
+          </optgroup>
+        </select>
+
+        <div class="field-label" data-i18n="aiFormatLabel">Format</div>
+        <div class="seg" id="aiFormat" role="radiogroup">
+          <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="landscape"><span class="material-symbols-outlined">crop_landscape</span><span data-i18n="aiFormatLandscape">Landscape</span></button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="square"><span class="material-symbols-outlined">crop_square</span><span data-i18n="aiFormatSquare">Square</span></button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="portrait"><span class="material-symbols-outlined">crop_portrait</span><span data-i18n="aiFormatPortrait">Portrait</span></button>
+        </div>
+
+        <div class="field-label" data-i18n="aiQualityLabel">Quality</div>
+        <div class="seg" id="aiQuality" role="radiogroup">
+          <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="standard"><span data-i18n="aiQualityStandard">Standard (~10 s)</span></button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="detailed"><span data-i18n="aiQualityDetailed">Detailed (~20 s)</span></button>
+        </div>
+
+        <div class="field-label" data-i18n="aiRefLabel">Start from an image</div>
+        <div class="ai-ref" id="aiRef">
+          <button type="button" id="aiRefPick" class="ai-ref-pick"><span class="material-symbols-outlined">add_photo_alternate</span><span data-i18n="aiRefChoose">Choose an image</span></button>
+          <div class="ai-ref-chip hidden" id="aiRefChip">
+            <img id="aiRefThumb" alt="">
+            <button type="button" id="aiRefClear" class="icon-btn" data-i18n-title="aiRefRemove" title="Remove image"><span class="material-symbols-outlined">close</span></button>
+          </div>
+          <input type="file" id="aiRefFile" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <p class="ai-hint" data-i18n="aiRefHint">Optional. Add a sketch or photo, or drop one here, and Aura will transform it.</p>
+
+        <button id="aiGenerateBtn" class="primary ai-btn" type="button"><span id="aiGenerateIcon" class="material-symbols-outlined icon-fill">auto_awesome</span><span id="aiGenerateLabel" data-i18n="aiGenerate">Generate</span><span class="key-hint" id="aiKeyHint">Ctrl+Enter</span></button>
+        <p id="aiStatus" class="ai-status" role="status"></p>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/toast.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/ai.js"></script>
+</body>
+</html>

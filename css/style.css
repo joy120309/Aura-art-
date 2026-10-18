@@ -384,12 +384,6 @@ button.ghost:active,
   background: var(--accent-soft);
   color: var(--accent);
 }
-.rail-btn[data-panel="ai"] .material-symbols-outlined {
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 .rail-divider {
   width: 24px;
   height: 1px;
@@ -430,19 +424,6 @@ button.ghost:active,
   letter-spacing: -.005em;
   color: var(--text);
 }
-.ai-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ai-title .material-symbols-outlined {
-  font-size: 18px;
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .field-label {
   display: flex;
   justify-content: space-between;
@@ -618,7 +599,7 @@ input[type="range"]::-moz-range-thumb {
 .switch input:checked + .switch-track { background: var(--green); }
 .switch input:checked + .switch-track::before { transform: translateX(16px); }
 
-/* ---------- AI panel ---------- */
+/* ---------- AI buttons and status (AI Draw page, critique errors) ---------- */
 .ai-btn { width: 100%; height: 40px; margin-top: 16px; gap: 8px; }
 button.primary.ai-btn { background: var(--gradient-brand); }
 button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightness(1.06); }
@@ -1204,6 +1185,11 @@ button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightn
 @media (max-width: 960px) {
   .brand-text { display: none; }
   .topbar { gap: 12px; }
+}
+@media (max-width: 860px) {
+  /* Three page links need the room: icons only on narrow screens. */
+  .page-nav-link { padding: 6px 10px; }
+  .page-nav-link span:not(.material-symbols-outlined) { display: none; }
 }
 @media (max-width: 560px) {
   .critique-columns { grid-template-columns: 1fr; }

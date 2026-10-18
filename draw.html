@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Project Aura - Draw</title>
-<meta name="description" content="Project Aura: an AI-assisted drawing studio. Sketch, let AI finish it, and share it with the world.">
+<meta name="description" content="Project Aura drawing studio: sketch with brushes, shapes and layers, then share it with the world.">
 <meta name="theme-color" content="#131418">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,6 +22,7 @@
   </a>
   <nav class="page-nav">
     <a href="draw.html" class="page-nav-link active"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
+    <a href="ai.html" class="page-nav-link"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></a>
     <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
   </nav>
   <div class="top-actions">
@@ -69,7 +70,6 @@
 
       <div class="rail-divider"></div>
 
-      <button class="rail-btn" data-panel="ai" data-i18n-title="aiSectionTitle" title="AI Draw"><span class="material-symbols-outlined icon-fill">auto_awesome</span></button>
       <button class="rail-btn" data-panel="mood" data-i18n-title="moodSectionTitle" title="Mood Palette"><span class="material-symbols-outlined">palette</span></button>
       <button class="rail-btn" data-panel="view" data-i18n-title="viewSectionTitle" title="View"><span class="material-symbols-outlined">search</span></button>
     </div>
@@ -77,6 +77,11 @@
     <div class="flyout" data-flyout="brush">
       <h2 class="panel-title" id="toolPanelTitle">Brush</h2>
       <div class="opts">
+        <div class="opt" data-opt="text">
+          <label class="field-label" for="textToolInput" data-i18n="text">Text</label>
+          <input type="text" id="textToolInput" data-i18n-placeholder="textPlaceholder" placeholder="Type your text, then click the canvas">
+        </div>
+
         <div class="opt" data-opt="color">
           <label class="field-label" for="colorPicker" data-i18n="colorLabel">Color</label>
           <div class="color-field">
@@ -102,53 +107,6 @@
           </label>
         </div>
       </div>
-    </div>
-
-    <div class="flyout" data-flyout="ai">
-      <h2 class="panel-title ai-title"><span class="material-symbols-outlined icon-fill">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></h2>
-      <label class="field-label" for="textToolInput" data-i18n="promptLabel">Prompt</label>
-      <input type="text" id="textToolInput" data-i18n-placeholder="promptPlaceholder" placeholder="Text to stamp on the canvas, or describe what you want AI to draw">
-      <label class="field-label" for="themeSelect" data-i18n="themeLabel">Theme</label>
-      <select id="themeSelect">
-        <option value="" data-i18n="theme_none">No theme</option>
-        <optgroup label="Moods" data-i18n-label="theme_group_moods">
-          <option value="calm">Calm</option>
-          <option value="energetic">Energetic</option>
-          <option value="melancholy">Melancholy</option>
-          <option value="joyful">Joyful</option>
-          <option value="mysterious">Mysterious</option>
-        </optgroup>
-        <optgroup label="General Styles" data-i18n-label="theme_group_general">
-          <option value="realistic" data-i18n="theme_realistic">Realistic</option>
-          <option value="cartoon" data-i18n="theme_cartoon">Cartoon</option>
-          <option value="anime" data-i18n="theme_anime">Anime</option>
-          <option value="watercolor" data-i18n="theme_watercolor">Watercolor</option>
-          <option value="oil_painting" data-i18n="theme_oil_painting">Oil Painting</option>
-          <option value="pencil_sketch" data-i18n="theme_pencil_sketch">Pencil Sketch</option>
-          <option value="pixel_art" data-i18n="theme_pixel_art">Pixel Art</option>
-          <option value="3d_render" data-i18n="theme_3d_render">3D Render</option>
-          <option value="pop_art" data-i18n="theme_pop_art">Pop Art</option>
-          <option value="fantasy" data-i18n="theme_fantasy">Fantasy Art</option>
-          <option value="cyberpunk" data-i18n="theme_cyberpunk">Cyberpunk</option>
-          <option value="minimalist" data-i18n="theme_minimalist">Minimalist</option>
-        </optgroup>
-        <optgroup label="Famous Painter Styles" data-i18n-label="theme_group_painters">
-          <option value="van_gogh" data-i18n="theme_van_gogh">Van Gogh</option>
-          <option value="monet" data-i18n="theme_monet">Claude Monet</option>
-          <option value="picasso" data-i18n="theme_picasso">Picasso</option>
-          <option value="dali" data-i18n="theme_dali">Salvador Dalí</option>
-          <option value="klimt" data-i18n="theme_klimt">Gustav Klimt</option>
-          <option value="munch" data-i18n="theme_munch">Edvard Munch</option>
-          <option value="hokusai" data-i18n="theme_hokusai">Hokusai</option>
-          <option value="da_vinci" data-i18n="theme_da_vinci">Leonardo da Vinci</option>
-          <option value="vermeer" data-i18n="theme_vermeer">Johannes Vermeer</option>
-          <option value="rembrandt" data-i18n="theme_rembrandt">Rembrandt</option>
-          <option value="matisse" data-i18n="theme_matisse">Henri Matisse</option>
-          <option value="kandinsky" data-i18n="theme_kandinsky">Wassily Kandinsky</option>
-        </optgroup>
-      </select>
-      <button id="textAiBtn" class="primary ai-btn"><span data-i18n="aiDrawBtn">AI Draw / Edit</span><span class="key-hint">Enter</span></button>
-      <p id="textAiStatus" class="ai-status"></p>
     </div>
 
     <div class="flyout" data-flyout="mood">
