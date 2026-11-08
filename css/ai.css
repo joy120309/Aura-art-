@@ -157,7 +157,8 @@
 
 .ai-history { margin-top: 30px; }
 .ai-history[hidden] { display: none; }
-.ai-history h2 {
+.ai-history h2,
+.ai-layerbar h2 {
   margin: 0 0 12px;
   font-size: 12px;
   font-weight: 600;
@@ -345,6 +346,63 @@
 }
 .ai-panel button.primary.ai-btn { background-position: 0 0; }
 .ai-panel button.primary.ai-btn:hover { background-position: 100% 0; }
+
+/* ---------- Layers ---------- */
+.ai-layerbar { margin-top: 26px; }
+.ai-layerbar[hidden] { display: none; }
+.ai-layer-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-layer-chip {
+  height: 46px;
+  padding: 5px 12px 5px 5px;
+  gap: 9px;
+  border-radius: 13px;
+  background: var(--bg-1);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  font-size: 12.5px;
+  transition: opacity .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+.ai-layer-chip:hover { background: var(--bg-1); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border-soft); }
+.ai-layer-chip .thumb {
+  width: 54px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#e4e4e8 0 25%, #f6f6f8 0 50%) 0 0 / 10px 10px;
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.ai-layer-chip .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ai-layer-chip .material-symbols-outlined { font-size: 18px; color: var(--text-dim); }
+.ai-layer-chip.off { opacity: .5; }
+.ai-layer-chip.off .thumb img { filter: grayscale(1); }
+
+.ai-layers-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  cursor: pointer;
+  transition: opacity .15s ease, box-shadow .15s ease;
+}
+.ai-layers-row:hover { box-shadow: 0 0 0 1px var(--border); }
+.ai-layers-row .switch { margin-top: 1px; }
+.ai-layers-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ai-layers-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+.ai-layers-title .material-symbols-outlined {
+  font-size: 18px;
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ai-layers-hint { font-size: 11.5px; line-height: 1.45; color: var(--text-faint); }
+.ai-layers-row.disabled { opacity: .5; pointer-events: none; }
+.ai-panel .seg.disabled,
+.ai-ref.disabled { opacity: .45; pointer-events: none; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 980px) {

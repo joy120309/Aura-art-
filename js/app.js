@@ -586,7 +586,8 @@
     ellipse: ['color', 'size', 'opacity', 'shapefill'],
     fill: ['color', 'opacity'],
     eyedropper: ['color'],
-    text: ['text', 'color', 'size', 'opacity']
+    text: ['text', 'color', 'size', 'opacity'],
+    move: ['scale']
   };
   const toolPanelTitle = document.getElementById('toolPanelTitle');
   const optEls = document.querySelectorAll('.opts .opt');
@@ -622,6 +623,7 @@
 
   function selectTool(tool) {
     currentTool = tool;
+    stage.dataset.tool = tool;
     toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
     updateToolPanel(tool);
   }
@@ -879,6 +881,76 @@
     setColor(hex);
   }
 
+  // ---- Move tool: drag the active layer's picture around, or scale it ----
+  let moveState = null;    // { snapshot, startX, startY } while dragging
+  let scaleState = null;   // { layer, snapshot, cx, cy } while the Scale slider is held
+
+  function snapshotCanvas(layer) {
+    const copy = document.createElement('canvas');
+    copy.width = WIDTH;
+    copy.height = HEIGHT;
+    copy.getContext('2d').drawImage(layer.canvas, 0, 0);
+    return copy;
+  }
+
+  // Redraws a layer from `draw`; the base layer stays a solid white sheet.
+  function repaintLayer(layer, draw) {
+    layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    if (layers[0] && layers[0].id === layer.id) {
+      layer.ctx.fillStyle = '#ffffff';
+      layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+    draw(layer.ctx);
+  }
+
+  // The middle of what a layer actually shows (its transparent margins don't count).
+  function contentCenter(layer) {
+    const { data } = layer.ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    let minX = WIDTH, minY = HEIGHT, maxX = -1, maxY = -1;
+    for (let y = 0, i = 3; y < HEIGHT; y++) {
+      for (let x = 0; x < WIDTH; x++, i += 4) {
+        if (data[i] > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return maxX < 0 ? { x: WIDTH / 2, y: HEIGHT / 2 } : { x: (minX + maxX + 1) / 2, y: (minY + maxY + 1) / 2 };
+  }
+
+  const scaleSlider = document.getElementById('scaleSlider');
+  const scaleVal = document.getElementById('scaleVal');
+  scaleSlider.addEventListener('input', () => {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    const pct = +scaleSlider.value;
+    scaleVal.textContent = pct + '%';
+    if (!scaleState || scaleState.layer !== layer) {
+      saveUndoSnapshot(layer);
+      const center = contentCenter(layer);
+      scaleState = { layer, snapshot: snapshotCanvas(layer), cx: center.x, cy: center.y };
+    }
+    const s = pct / 100;
+    repaintLayer(layer, (ctx) => {
+      ctx.save();
+      ctx.translate(scaleState.cx, scaleState.cy);
+      ctx.scale(s, s);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(scaleState.snapshot, -scaleState.cx, -scaleState.cy);
+      ctx.restore();
+    });
+  });
+  // Letting go keeps the new size; the slider returns to 100% for the next change.
+  scaleSlider.addEventListener('change', () => {
+    scaleState = null;
+    scaleSlider.value = 100;
+    scaleVal.textContent = '100%';
+    syncRange(scaleSlider);
+    scheduleAutoSave();
+  });
+
   // ---- Pointer events ----
   overlayCanvas.addEventListener('pointerdown', (e) => {
     const layer = getActiveLayer();
@@ -889,6 +961,14 @@
 
     if (currentTool === 'eyedropper') {
       pickColor(layer.ctx, Math.floor(pos.x), Math.floor(pos.y));
+      return;
+    }
+
+    if (currentTool === 'move') {
+      saveUndoSnapshot(layer);
+      moveState = { snapshot: snapshotCanvas(layer), startX: pos.x, startY: pos.y };
+      isDrawing = true;
+      overlayCanvas.classList.add('dragging');
       return;
     }
 
@@ -930,12 +1010,16 @@
     } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
       clearOverlay();
       drawShape(overlayCtx, currentTool, startX, startY, pos.x, pos.y);
+    } else if (currentTool === 'move' && moveState) {
+      repaintLayer(layer, (ctx) => ctx.drawImage(moveState.snapshot, pos.x - moveState.startX, pos.y - moveState.startY));
     }
   });
 
   window.addEventListener('pointerup', (e) => {
     if (!isDrawing) return;
     isDrawing = false;
+    moveState = null;
+    overlayCanvas.classList.remove('dragging');
     const layer = getActiveLayer();
     if (!layer) return;
     const pos = getPos(e);
@@ -948,7 +1032,7 @@
   });
 
   // ---- Keyboard shortcuts ----
-  const toolKeys = { b: 'brush', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', g: 'fill', i: 'eyedropper', t: 'text' };
+  const toolKeys = { b: 'brush', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', g: 'fill', i: 'eyedropper', t: 'text', v: 'move' };
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -978,6 +1062,7 @@
   syncRangeFills(document);
   setColor(color);
   updateToolPanel(currentTool);
+  stage.dataset.tool = currentTool;
   document.addEventListener('aura-lang-changed', () => renderLayersList());
 
   // Show a blank white canvas immediately — never make the user stare at an
@@ -987,10 +1072,47 @@
   // Wait for Firebase Auth to confirm the user (same reasoning as gallery.js:
   // reading Firestore/Storage before the auth token is attached can fail)
   // before checking for a saved drawing to swap in.
+  // Layers sent over from AI Draw ("Open in Studio") go on top of whatever is here.
+  function loadImg(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  async function importHandoff() {
+    if (!window.AuraHandoff) return;
+    const job = await window.AuraHandoff.take();
+    if (!job || !Array.isArray(job.layers)) return;
+    let added = 0;
+    for (const item of job.layers.slice(0, 12)) {
+      if (!item || typeof item.url !== 'string' || !item.url.startsWith('data:image/')) continue;
+      let img;
+      try { img = await loadImg(item.url); } catch (e) { continue; }
+      const layer = createLayer(String(item.name || '').slice(0, 40) || undefined);
+      // Fit the whole picture inside the canvas (a layered picture already is canvas-sized).
+      const s = Math.min(WIDTH / img.naturalWidth, HEIGHT / img.naturalHeight);
+      const w = img.naturalWidth * s;
+      const h = img.naturalHeight * s;
+      layer.ctx.imageSmoothingQuality = 'high';
+      layer.ctx.drawImage(img, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
+      layer.visible = item.visible !== false;
+      layer.opacity = Math.max(0, Math.min(100, Number(item.opacity) || 100));
+      added++;
+    }
+    if (!added) return;
+    renderLayersList();
+    scheduleAutoSave();
+    window.showToast(added === 1 ? t('importedOne') : t('importedMany').replace('{n}', added), 'success');
+  }
+
   let canvasInitialized = false;
   firebase.auth().onAuthStateChanged(async (user) => {
     if (!user || canvasInitialized) return;
     canvasInitialized = true;
     await loadProject();
+    try { await importHandoff(); } catch (err) { console.error('Could not import from AI Draw:', err); }
   });
 })();

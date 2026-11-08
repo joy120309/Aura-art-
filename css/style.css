@@ -708,6 +708,8 @@ button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightn
   cursor: crosshair;
   touch-action: none;
 }
+#canvasStage[data-tool="move"] #overlayCanvas { cursor: grab; }
+#canvasStage[data-tool="move"] #overlayCanvas.dragging { cursor: grabbing; }
 
 /* ---------- Layers panel ---------- */
 .layers-header {

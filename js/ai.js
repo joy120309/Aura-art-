@@ -28,6 +28,11 @@
   const generateIcon = $('aiGenerateIcon');
   const generateLabel = $('aiGenerateLabel');
   const statusEl = $('aiStatus');
+  const layersRow = $('aiLayersRow');
+  const layersToggle = $('aiLayers');
+  const layerBar = $('aiLayerBar');
+  const layerChips = $('aiLayerChips');
+  const studioBtn = $('aiStudioBtn');
 
   const HISTORY_KEY = 'aura-ai-history';
   const PREFS_KEY = 'aura-ai-prefs';
@@ -47,6 +52,11 @@
   let current = null;     // the history item on show
   let timer = null;
   let startedAt = 0;
+  let layersOn = false;         // "Split into layers": a background plus separate elements
+  let ratioBeforeLayers = null;
+  let busyLayered = false;
+  const CANVAS_W = 900;         // the studio's canvas; layered pictures are cut to fit it
+  const CANVAS_H = 600;
 
   const authReady = new Promise((resolve) => {
     const stop = firebase.auth().onAuthStateChanged((user) => {
@@ -106,7 +116,7 @@
   // ---------- Remembered settings ----------
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality, layers: layersOn }));
     } catch (e) { /* optional */ }
   }
 
@@ -139,6 +149,35 @@
   });
   styleEl.addEventListener('change', savePrefs);
 
+  // ---------- Split into layers ----------
+  function setLayersMode(on) {
+    if (on === layersOn) return;
+    layersOn = on;
+    layersToggle.checked = on;
+    // Layers are cut to the studio's 3:2 canvas, so the format is fixed while it's on.
+    formatEl.classList.toggle('disabled', on);
+    refBox.classList.toggle('disabled', on);
+    if (on) {
+      ratioBeforeLayers = ratio;
+      setRatio('landscape');
+    } else if (ratioBeforeLayers) {
+      setRatio(ratioBeforeLayers);
+      ratioBeforeLayers = null;
+    }
+    savePrefs();
+  }
+
+  // A starting image and splitting into layers exclude each other: the layers
+  // are drawn from scratch.
+  function updateLayersAvailability() {
+    const blocked = !!reference;
+    layersToggle.disabled = blocked;
+    layersRow.classList.toggle('disabled', blocked);
+    if (blocked) setLayersMode(false);
+  }
+
+  layersToggle.addEventListener('change', () => setLayersMode(layersToggle.checked));
+
   // ---------- Ideas ----------
   document.querySelectorAll('.ai-idea').forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -153,6 +192,7 @@
     refThumb.src = url;
     refChip.classList.remove('hidden');
     refBox.classList.add('has-image');
+    updateLayersAvailability();
     if (aspect) setRatio(aspect > 1.2 ? 'landscape' : aspect < 0.83 ? 'portrait' : 'square');
   }
 
@@ -162,6 +202,7 @@
     refChip.classList.add('hidden');
     refBox.classList.remove('has-image');
     refFile.value = '';
+    updateLayersAvailability();
   }
 
   // Re-encode what the user picks: a phone photo can be many MB, and the model
@@ -222,6 +263,12 @@
   }
 
   function stageFor(seconds) {
+    if (busyLayered) {
+      if (seconds < 4) return t('aiLStage1');
+      if (seconds < 12) return t('aiLStage2');
+      if (seconds < 30) return t('aiLStage3');
+      return t('aiStageSlow');
+    }
     if (seconds < 3) return t('aiStage1');
     if (seconds < 7) return t('aiStage2');
     if (seconds < 25) return t('aiStage3');
@@ -234,8 +281,9 @@
     stageText.textContent = stageFor(seconds);
   }
 
-  function setBusy(on) {
+  function setBusy(on, layered = false) {
     busy = on;
+    busyLayered = on && layered;
     frame.setAttribute('aria-busy', String(on));
     generateBtn.disabled = on;
     generateBtn.classList.toggle('busy', on);
@@ -297,6 +345,9 @@
     }
     actions.hidden = false;
     updatePostButton();
+    // Only the picture on show keeps its layers decoded in memory.
+    history.forEach((h) => { if (h !== item && h.layers) h.layers.forEach((l) => { l.img = null; }); });
+    renderLayerChips(item);
     renderHistory(animate ? item.id : null);
   }
 
@@ -313,7 +364,8 @@
   // The latest pictures survive a refresh (this tab only); if the browser's
   // storage fills up, the oldest ones are dropped first.
   function saveHistory() {
-    let list = history.slice(0, MAX_HISTORY);
+    // Layers are far too big to keep; after a refresh a layered picture is just the picture.
+    let list = history.slice(0, MAX_HISTORY).map(({ layers, ...plain }) => plain);
     try {
       while (list.length) {
         try {
@@ -344,9 +396,146 @@
       .slice(0, MAX_HISTORY);
   }
 
+  // ---------- Layered pictures ----------
+  function newCanvas() {
+    const c = document.createElement('canvas');
+    c.width = CANVAS_W;
+    c.height = CANVAS_H;
+    return c;
+  }
+
+  // A small preview of what a layer holds (cropped to the element, not the whole canvas).
+  function makeLayer(name, canvas, rect, type) {
+    const thumb = document.createElement('canvas');
+    thumb.width = 108;
+    thumb.height = 72;
+    const tctx = thumb.getContext('2d');
+    tctx.imageSmoothingQuality = 'high';
+    const s = Math.min(thumb.width / rect.w, thumb.height / rect.h);
+    tctx.drawImage(canvas, rect.x, rect.y, rect.w, rect.h,
+      (thumb.width - rect.w * s) / 2, (thumb.height - rect.h * s) / 2, rect.w * s, rect.h * s);
+    return { name, url: canvas.toDataURL(type, 0.92), thumb: thumb.toDataURL('image/png'), visible: true, img: null };
+  }
+
+  // Trims a cut-out to what is actually drawn and fits it into the box the plan gave it.
+  function placeElement(img, box) {
+    const src = document.createElement('canvas');
+    src.width = img.naturalWidth;
+    src.height = img.naturalHeight;
+    const sctx = src.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(img, 0, 0);
+    const frameData = sctx.getImageData(0, 0, src.width, src.height);
+    const px = frameData.data;
+    let minX = src.width, minY = src.height, maxX = -1, maxY = -1;
+    for (let y = 0, i = 0; y < src.height; y++) {
+      for (let x = 0; x < src.width; x++, i += 4) {
+        const a = px[i + 3];
+        if (a < 10) { px[i + 3] = 0; continue; }   // stray specks of near-transparent noise
+        if (a >= 235) px[i + 3] = 255;             // the model leaves cut-outs very slightly see-through
+        if (a > 24) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    sctx.putImageData(frameData, 0, 0);
+    const sw = maxX - minX + 1;
+    const sh = maxY - minY + 1;
+    const bx = box.x * CANVAS_W, by = box.y * CANVAS_H, bw = box.w * CANVAS_W, bh = box.h * CANVAS_H;
+    const scale = Math.min(bw / sw, bh / sh, 2);
+    const dw = sw * scale, dh = sh * scale;
+    const dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
+    const out = newCanvas();
+    const octx = out.getContext('2d');
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(src, minX, minY, sw, sh, dx, dy, dw, dh);
+    return { canvas: out, rect: { x: Math.floor(dx), y: Math.floor(dy), w: Math.ceil(dw), h: Math.ceil(dh) } };
+  }
+
+  // The layers drawn on top of each other (hidden ones left out) as one picture.
+  async function flattenItem(item) {
+    await Promise.all(item.layers.map(async (layer) => {
+      if (!layer.img) layer.img = await loadImage(layer.url);
+    }));
+    const out = newCanvas();
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    item.layers.forEach((layer) => { if (layer.visible) ctx.drawImage(layer.img, 0, 0); });
+    item.url = out.toDataURL('image/jpeg', 0.92);
+  }
+
+  async function buildLayeredItem(data, request) {
+    const images = await Promise.all([data.background.image, ...data.elements.map((e) => e.image)].map(loadImage));
+    const background = newCanvas();
+    const bctx = background.getContext('2d');
+    const bgImg = images[0];
+    const cover = Math.max(CANVAS_W / bgImg.naturalWidth, CANVAS_H / bgImg.naturalHeight);
+    bctx.imageSmoothingQuality = 'high';
+    bctx.drawImage(bgImg, (CANVAS_W - bgImg.naturalWidth * cover) / 2, (CANVAS_H - bgImg.naturalHeight * cover) / 2,
+      bgImg.naturalWidth * cover, bgImg.naturalHeight * cover);
+    const layers = [makeLayer(t('background'), background, { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H }, 'image/jpeg')];
+    data.elements.forEach((element, i) => {
+      const placed = placeElement(images[i + 1], element.box);
+      if (placed) layers.push(makeLayer(element.name, placed.canvas, placed.rect, 'image/png'));
+    });
+    const item = {
+      id: String(Date.now()),
+      url: '',
+      prompt: request.prompt,
+      style: request.theme,
+      ratio: 'landscape',
+      quality: request.quality,
+      posted: false,
+      layers
+    };
+    await flattenItem(item);
+    return item;
+  }
+
+  function renderLayerChips(item) {
+    const layers = item.layers || [];
+    layerBar.hidden = layers.length === 0;
+    layerChips.textContent = '';
+    layers.forEach((layer) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ai-layer-chip' + (layer.visible ? '' : ' off');
+      chip.setAttribute('aria-pressed', String(layer.visible));
+      const thumb = document.createElement('span');
+      thumb.className = 'thumb';
+      const img = document.createElement('img');
+      img.src = layer.thumb;
+      img.alt = '';
+      thumb.appendChild(img);
+      const label = document.createElement('span');
+      label.textContent = layer.name;
+      const eye = document.createElement('span');
+      eye.className = 'material-symbols-outlined';
+      eye.textContent = layer.visible ? 'visibility' : 'visibility_off';
+      chip.append(thumb, label, eye);
+      chip.addEventListener('click', () => toggleLayer(item, layer));
+      layerChips.appendChild(chip);
+    });
+  }
+
+  async function toggleLayer(item, layer) {
+    layer.visible = !layer.visible;
+    await flattenItem(item);
+    if (current !== item) return;
+    image.src = item.url;
+    renderLayerChips(item);
+    renderHistory();
+    saveHistory();
+  }
+
   // ---------- Generate ----------
   async function generate() {
     if (busy) return;
+    const layered = layersOn && !reference;
     const request = { prompt: promptEl.value.trim(), theme: styleEl.value, ratio, quality };
     if (!request.prompt && !reference) {
       setStatus(t('aiErrEmpty'), 'error');
@@ -354,7 +543,7 @@
       return;
     }
     setStatus('', '');
-    setBusy(true);
+    setBusy(true, layered);
 
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -364,10 +553,12 @@
 
       let response;
       try {
-        response = await fetch('/api/generate', {
+        response = await fetch(layered ? '/api/generate-layers' : '/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ ...request, image: reference || undefined }),
+          body: JSON.stringify(layered
+            ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang() }
+            : { ...request, image: reference || undefined }),
           signal: controller.signal
         });
       } catch (e) {
@@ -376,21 +567,26 @@
 
       let data = null;
       try { data = await response.json(); } catch (e) { /* not JSON, e.g. a proxy error page */ }
-      if (!response.ok || !data || !data.image) {
+      if (!response.ok || !data || !(layered ? data.background && data.elements : data.image)) {
         const code = (data && data.code) || (response.status === 401 ? 'auth' : 'failed');
         throw failure(code, Number(response.headers.get('Retry-After')) || (data && data.retry_after));
       }
 
-      await loadImage(data.image);   // decoded before it appears, so it never pops in half-drawn
-      const item = {
-        id: String(Date.now()),
-        url: data.image,
-        prompt: request.prompt,
-        style: request.theme,
-        ratio: request.ratio,
-        quality: request.quality,
-        posted: false
-      };
+      let item;
+      if (layered) {
+        item = await buildLayeredItem(data, request);
+      } else {
+        await loadImage(data.image);   // decoded before it appears, so it never pops in half-drawn
+        item = {
+          id: String(Date.now()),
+          url: data.image,
+          prompt: request.prompt,
+          style: request.theme,
+          ratio: request.ratio,
+          quality: request.quality,
+          posted: false
+        };
+      }
       history = [item, ...history].slice(0, MAX_HISTORY);
       saveHistory();
       setBusy(false);
@@ -444,6 +640,23 @@
       }
     } catch (e) {
       setStatus(t('aiErrGeneric'), 'error');
+    }
+  });
+
+  // Carry the picture (as layers, when it has them) over to the studio.
+  studioBtn.addEventListener('click', async () => {
+    const item = current;
+    if (!item) return;
+    const layers = item.layers
+      ? item.layers.map((l) => ({ name: l.name, url: l.url, visible: l.visible, opacity: 100 }))
+      : [{ name: t('aiResultLayer'), url: item.url, visible: true, opacity: 100 }];
+    studioBtn.disabled = true;
+    try {
+      await window.AuraHandoff.put({ layers });
+      window.location.href = 'draw.html';
+    } catch (e) {
+      studioBtn.disabled = false;
+      window.showToast(t('aiErrGeneric'), 'error');
     }
   });
 
@@ -503,6 +716,7 @@
     setSeg(formatEl, ratio);
     setSeg(qualityEl, quality);
     frame.dataset.ratio = ratio;
+    if (prefs.layers) setLayersMode(true);
 
     history = loadHistory();
     if (history.length) show(history[0], false);

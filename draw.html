@@ -67,6 +67,7 @@
       <button class="tool-btn" data-tool="fill" data-i18n-title="fillTitle" title="Fill (G)"><span class="material-symbols-outlined tool-icon">format_color_fill</span></button>
       <button class="tool-btn" data-tool="eyedropper" data-i18n-title="eyedropperTitle" title="Eyedropper (I)"><span class="material-symbols-outlined tool-icon">colorize</span></button>
       <button class="tool-btn" data-tool="text" data-i18n-title="textTitle" title="Text (T)"><span class="material-symbols-outlined tool-icon">title</span></button>
+      <button class="tool-btn" data-tool="move" data-i18n-title="moveTitle" title="Move (V)"><span class="material-symbols-outlined tool-icon">open_with</span></button>
 
       <div class="rail-divider"></div>
 
@@ -105,6 +106,11 @@
             <span data-i18n="shapeFillDesc">Fill shapes when drawing</span>
             <span class="switch"><input type="checkbox" id="shapeFillToggle"><span class="switch-track"></span></span>
           </label>
+        </div>
+
+        <div class="opt" data-opt="scale">
+          <label class="field-label"><span data-i18n="scaleLabel">Scale</span><span class="field-value" id="scaleVal">100%</span></label>
+          <input type="range" id="scaleSlider" min="20" max="300" value="100">
         </div>
       </div>
     </div>
@@ -199,6 +205,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/toast.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/handoff.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -58,7 +58,9 @@
     'aiGenerate', 'aiGenerating', 'aiStage1', 'aiStage2', 'aiStage3', 'aiStageSlow',
     'aiEmptyTitle', 'aiEmptyHint', 'aiDownload', 'aiPostBtn', 'aiPosted', 'aiUseAsRef',
     'aiHistoryTitle', 'aiErrEmpty', 'aiErrBlocked', 'aiErrBusy', 'aiErrRate', 'aiErrNetwork',
-    'aiErrGeneric', 'aiErrFile', 'aiErrAuth', 'textPlaceholder'
+    'aiErrGeneric', 'aiErrFile', 'aiErrAuth', 'textPlaceholder',
+    'aiLayersLabel', 'aiLayersHint', 'aiLStage1', 'aiLStage2', 'aiLStage3', 'aiOpenStudio',
+    'importedOne', 'importedMany', 'move', 'moveTitle', 'scaleLabel'
   ];
 
   const DICT = {
@@ -155,8 +157,8 @@
       theme_joyful: 'Joyful', theme_mysterious: 'Mysterious',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Landscape',
       aiFormatSquare: 'Square', aiFormatPortrait: 'Portrait',
-      aiQualityLabel: 'Quality', aiQualityStandard: 'Standard (~10 s)',
-      aiQualityDetailed: 'Detailed (~20 s)', aiRefLabel: 'Start from an image',
+      aiQualityLabel: 'Quality', aiQualityStandard: 'Standard (~7 s)',
+      aiQualityDetailed: 'Detailed (~12 s)', aiRefLabel: 'Start from an image',
       aiRefHint: 'Optional. Add a sketch or photo, or drop one here, and Aura will transform it.',
       aiRefChoose: 'Choose an image', aiRefRemove: 'Remove image',
       aiGenerate: 'Generate', aiGenerating: 'Painting…',
@@ -170,7 +172,13 @@
       aiErrBusy: 'Aura is busy right now. Please try again in a moment.', aiErrRate: "You've reached the limit for now. Try again in {n} min.",
       aiErrNetwork: "Couldn't reach the server. Check your connection and try again.",
       aiErrGeneric: 'Something went wrong while painting. Please try again.', aiErrFile: "That file can't be used. Choose a PNG, JPEG or WebP image.",
-      aiErrAuth: 'Your session expired. Please sign in again.', textPlaceholder: 'Type your text, then click the canvas'
+      aiErrAuth: 'Your session expired. Please sign in again.', textPlaceholder: 'Type your text, then click the canvas',
+      aiLayersLabel: 'Split into layers', aiLayersHint: 'Draws the background and each element separately, so you can move and edit them in the studio. Landscape only, and it takes a little longer.',
+      aiLStage1: 'Planning the scene…', aiLStage2: 'Drawing each element…',
+      aiLStage3: 'Cutting out and arranging the layers…', aiOpenStudio: 'Open in Studio',
+      importedOne: 'Added the picture from AI Draw as a new layer.', importedMany: 'Added {n} layers from AI Draw.',
+      move: 'Move', moveTitle: 'Move (V)',
+      scaleLabel: 'Scale'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -253,7 +261,7 @@
       theme_mysterious: '신비로움', aiFormatLabel: '형식',
       aiFormatLandscape: '가로', aiFormatSquare: '정사각형',
       aiFormatPortrait: '세로', aiQualityLabel: '품질',
-      aiQualityStandard: '표준 (약 10초)', aiQualityDetailed: '정밀 (약 20초)',
+      aiQualityStandard: '표준 (약 7초)', aiQualityDetailed: '정밀 (약 12초)',
       aiRefLabel: '이미지로 시작하기', aiRefHint: '선택 사항이에요. 스케치나 사진을 추가하거나 여기로 끌어다 놓으면 Aura가 변환해 줘요.',
       aiRefChoose: '이미지 선택', aiRefRemove: '이미지 제거',
       aiGenerate: '생성하기', aiGenerating: '그리는 중…',
@@ -266,7 +274,13 @@
       aiErrBlocked: '이 프롬프트로는 이미지를 만들 수 없어요. 다른 내용으로 설명해 보세요.', aiErrBusy: '지금은 Aura가 바빠요. 잠시 후 다시 시도해 주세요.',
       aiErrRate: '지금은 사용 한도에 도달했어요. {n}분 후에 다시 시도해 주세요.', aiErrNetwork: '서버에 연결할 수 없어요. 연결 상태를 확인하고 다시 시도해 주세요.',
       aiErrGeneric: '그리는 중에 문제가 생겼어요. 다시 시도해 주세요.', aiErrFile: '이 파일은 사용할 수 없어요. PNG, JPEG 또는 WebP 이미지를 선택해 주세요.',
-      aiErrAuth: '세션이 만료되었어요. 다시 로그인해 주세요.', textPlaceholder: '글자를 입력한 뒤 캔버스를 클릭하세요'
+      aiErrAuth: '세션이 만료되었어요. 다시 로그인해 주세요.', textPlaceholder: '글자를 입력한 뒤 캔버스를 클릭하세요',
+      aiLayersLabel: '레이어로 나누기', aiLayersHint: '배경과 각 요소를 따로 그려서 스튜디오에서 옮기고 편집할 수 있어요. 가로 형식만 되고, 조금 더 걸려요.',
+      aiLStage1: '장면을 구상하는 중…', aiLStage2: '요소를 하나씩 그리는 중…',
+      aiLStage3: '오려내서 레이어로 배치하는 중…', aiOpenStudio: '스튜디오에서 열기',
+      importedOne: 'AI로 그리기의 그림을 새 레이어로 추가했어요.', importedMany: 'AI로 그리기에서 레이어 {n}개를 추가했어요.',
+      move: '이동', moveTitle: '이동 (V)',
+      scaleLabel: '배율'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -349,7 +363,7 @@
       theme_mysterious: '神秘的', aiFormatLabel: '形式',
       aiFormatLandscape: '横長', aiFormatSquare: '正方形',
       aiFormatPortrait: '縦長', aiQualityLabel: '品質',
-      aiQualityStandard: '標準（約10秒）', aiQualityDetailed: '高精細（約20秒）',
+      aiQualityStandard: '標準（約7秒）', aiQualityDetailed: '高精細（約12秒）',
       aiRefLabel: '画像から始める', aiRefHint: '任意です。スケッチや写真を追加するか、ここにドロップすると、Auraが変換します。',
       aiRefChoose: '画像を選択', aiRefRemove: '画像を削除',
       aiGenerate: '生成', aiGenerating: '描いています…',
@@ -362,7 +376,13 @@
       aiErrBlocked: 'このプロンプトでは画像を作成できません。別の内容で試してください。', aiErrBusy: 'ただいまAuraが混み合っています。しばらくしてからもう一度お試しください。',
       aiErrRate: '現在の利用上限に達しました。{n}分後にもう一度お試しください。', aiErrNetwork: 'サーバーに接続できませんでした。接続を確認してもう一度お試しください。',
       aiErrGeneric: '描画中に問題が発生しました。もう一度お試しください。', aiErrFile: 'このファイルは使えません。PNG、JPEG、WebPの画像を選んでください。',
-      aiErrAuth: 'セッションの有効期限が切れました。もう一度ログインしてください。', textPlaceholder: '文字を入力してから、キャンバスをクリックしてください'
+      aiErrAuth: 'セッションの有効期限が切れました。もう一度ログインしてください。', textPlaceholder: '文字を入力してから、キャンバスをクリックしてください',
+      aiLayersLabel: 'レイヤーに分ける', aiLayersHint: '背景と各要素を別々に描くので、スタジオで動かしたり編集したりできます。横長のみで、少し時間がかかります。',
+      aiLStage1: '場面を考えています…', aiLStage2: '要素を1つずつ描いています…',
+      aiLStage3: '切り抜いてレイヤーに配置しています…', aiOpenStudio: 'スタジオで開く',
+      importedOne: 'AIで描くの絵を新しいレイヤーとして追加しました。', importedMany: 'AIで描くからレイヤーを{n}枚追加しました。',
+      move: '移動', moveTitle: '移動 (V)',
+      scaleLabel: '拡大・縮小'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -444,7 +464,7 @@
       theme_mysterious: '神秘', aiFormatLabel: '画幅',
       aiFormatLandscape: '横向', aiFormatSquare: '方形',
       aiFormatPortrait: '竖向', aiQualityLabel: '质量',
-      aiQualityStandard: '标准（约10秒）', aiQualityDetailed: '精细（约20秒）',
+      aiQualityStandard: '标准（约7秒）', aiQualityDetailed: '精细（约12秒）',
       aiRefLabel: '从图片开始', aiRefHint: '可选。添加一张草图或照片，或直接拖到这里，Aura 会帮你转换。',
       aiRefChoose: '选择图片', aiRefRemove: '移除图片',
       aiGenerate: '生成', aiGenerating: '绘制中…',
@@ -457,7 +477,13 @@
       aiErrBlocked: '无法根据这个提示词生成图片，请换一种描述试试。', aiErrBusy: 'Aura 现在有点忙，请稍后再试。',
       aiErrRate: '暂时达到使用上限，请 {n} 分钟后再试。', aiErrNetwork: '无法连接到服务器，请检查网络后重试。',
       aiErrGeneric: '绘制时出了点问题，请重试。', aiErrFile: '无法使用这个文件，请选择 PNG、JPEG 或 WebP 图片。',
-      aiErrAuth: '登录已过期，请重新登录。', textPlaceholder: '输入文字后，点击画布即可放置'
+      aiErrAuth: '登录已过期，请重新登录。', textPlaceholder: '输入文字后，点击画布即可放置',
+      aiLayersLabel: '拆分为图层', aiLayersHint: '背景和每个元素会分别绘制，方便你在工作室里移动和编辑。仅支持横向，耗时会稍长一些。',
+      aiLStage1: '正在构思场景…', aiLStage2: '正在逐个绘制元素…',
+      aiLStage3: '正在抠图并排列图层…', aiOpenStudio: '在工作室中打开',
+      importedOne: '已将 AI绘画 的图片添加为新图层。', importedMany: '已从 AI绘画 添加 {n} 个图层。',
+      move: '移动', moveTitle: '移动 (V)',
+      scaleLabel: '缩放'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -540,8 +566,8 @@
       theme_joyful: 'Alegre', theme_mysterious: 'Misterioso',
       aiFormatLabel: 'Formato', aiFormatLandscape: 'Horizontal',
       aiFormatSquare: 'Cuadrado', aiFormatPortrait: 'Vertical',
-      aiQualityLabel: 'Calidad', aiQualityStandard: 'Estándar (~10 s)',
-      aiQualityDetailed: 'Detallada (~20 s)', aiRefLabel: 'Empezar desde una imagen',
+      aiQualityLabel: 'Calidad', aiQualityStandard: 'Estándar (~7 s)',
+      aiQualityDetailed: 'Detallada (~12 s)', aiRefLabel: 'Empezar desde una imagen',
       aiRefHint: 'Opcional. Añade un boceto o una foto, o suéltalo aquí, y Aura lo transformará.',
       aiRefChoose: 'Elegir imagen', aiRefRemove: 'Quitar imagen',
       aiGenerate: 'Generar', aiGenerating: 'Pintando…',
@@ -556,7 +582,13 @@
       aiErrRate: 'Has alcanzado el límite por ahora. Inténtalo de nuevo en {n} min.',
       aiErrNetwork: 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
       aiErrGeneric: 'Algo salió mal al pintar. Inténtalo de nuevo.', aiErrFile: 'No se puede usar ese archivo. Elige una imagen PNG, JPEG o WebP.',
-      aiErrAuth: 'Tu sesión ha caducado. Vuelve a iniciar sesión.', textPlaceholder: 'Escribe tu texto y haz clic en el lienzo'
+      aiErrAuth: 'Tu sesión ha caducado. Vuelve a iniciar sesión.', textPlaceholder: 'Escribe tu texto y haz clic en el lienzo',
+      aiLayersLabel: 'Dividir en capas', aiLayersHint: 'Dibuja el fondo y cada elemento por separado, para que puedas moverlos y editarlos en el estudio. Solo en horizontal y tarda un poco más.',
+      aiLStage1: 'Planificando la escena…', aiLStage2: 'Dibujando cada elemento…',
+      aiLStage3: 'Recortando y colocando las capas…', aiOpenStudio: 'Abrir en el estudio',
+      importedOne: 'Se añadió la imagen de Dibujar con IA como una capa nueva.',
+      importedMany: 'Se añadieron {n} capas desde Dibujar con IA.', move: 'Mover',
+      moveTitle: 'Mover (V)', scaleLabel: 'Escala'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -639,8 +671,8 @@
       theme_joyful: 'Joyeux', theme_mysterious: 'Mystérieux',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Paysage',
       aiFormatSquare: 'Carré', aiFormatPortrait: 'Portrait',
-      aiQualityLabel: 'Qualité', aiQualityStandard: 'Standard (~10 s)',
-      aiQualityDetailed: 'Détaillée (~20 s)', aiRefLabel: 'Partir d’une image',
+      aiQualityLabel: 'Qualité', aiQualityStandard: 'Standard (~7 s)',
+      aiQualityDetailed: 'Détaillée (~12 s)', aiRefLabel: 'Partir d’une image',
       aiRefHint: 'Facultatif. Ajoutez un croquis ou une photo, ou déposez-le ici, et Aura le transformera.',
       aiRefChoose: 'Choisir une image', aiRefRemove: 'Retirer l’image',
       aiGenerate: 'Générer', aiGenerating: 'Peinture en cours…',
@@ -656,7 +688,13 @@
       aiErrNetwork: 'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
       aiErrGeneric: 'Un problème est survenu pendant la peinture. Réessayez.',
       aiErrFile: 'Ce fichier ne peut pas être utilisé. Choisissez une image PNG, JPEG ou WebP.',
-      aiErrAuth: 'Votre session a expiré. Reconnectez-vous.', textPlaceholder: 'Saisissez votre texte, puis cliquez sur la toile'
+      aiErrAuth: 'Votre session a expiré. Reconnectez-vous.', textPlaceholder: 'Saisissez votre texte, puis cliquez sur la toile',
+      aiLayersLabel: 'Séparer en calques', aiLayersHint: 'Dessine l’arrière-plan et chaque élément séparément, pour que vous puissiez les déplacer et les modifier dans le studio. Format paysage uniquement, et c’est un peu plus long.',
+      aiLStage1: 'Préparation de la scène…', aiLStage2: 'Dessin de chaque élément…',
+      aiLStage3: 'Détourage et placement des calques…', aiOpenStudio: 'Ouvrir dans le studio',
+      importedOne: 'L’image de Dessiner avec l’IA a été ajoutée comme nouveau calque.',
+      importedMany: '{n} calques ajoutés depuis Dessiner avec l’IA.', move: 'Déplacer',
+      moveTitle: 'Déplacer (V)', scaleLabel: 'Échelle'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -739,8 +777,8 @@
       theme_joyful: 'Fröhlich', theme_mysterious: 'Geheimnisvoll',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Quer',
       aiFormatSquare: 'Quadrat', aiFormatPortrait: 'Hoch',
-      aiQualityLabel: 'Qualität', aiQualityStandard: 'Standard (~10 s)',
-      aiQualityDetailed: 'Detailliert (~20 s)', aiRefLabel: 'Mit einem Bild starten',
+      aiQualityLabel: 'Qualität', aiQualityStandard: 'Standard (~7 s)',
+      aiQualityDetailed: 'Detailliert (~12 s)', aiRefLabel: 'Mit einem Bild starten',
       aiRefHint: 'Optional. Füge eine Skizze oder ein Foto hinzu oder zieh es hierher, und Aura verwandelt es.',
       aiRefChoose: 'Bild auswählen', aiRefRemove: 'Bild entfernen',
       aiGenerate: 'Erstellen', aiGenerating: 'Aura malt…',
@@ -756,7 +794,13 @@
       aiErrNetwork: 'Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
       aiErrGeneric: 'Beim Malen ist etwas schiefgelaufen. Bitte versuche es erneut.',
       aiErrFile: 'Diese Datei kann nicht verwendet werden. Wähle ein PNG-, JPEG- oder WebP-Bild.',
-      aiErrAuth: 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.', textPlaceholder: 'Text eingeben, dann auf die Leinwand klicken'
+      aiErrAuth: 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.', textPlaceholder: 'Text eingeben, dann auf die Leinwand klicken',
+      aiLayersLabel: 'In Ebenen aufteilen', aiLayersHint: 'Zeichnet Hintergrund und jedes Element getrennt, sodass du sie im Studio verschieben und bearbeiten kannst. Nur im Querformat, und es dauert etwas länger.',
+      aiLStage1: 'Szene wird geplant…', aiLStage2: 'Jedes Element wird gezeichnet…',
+      aiLStage3: 'Ebenen werden freigestellt und angeordnet…', aiOpenStudio: 'Im Studio öffnen',
+      importedOne: 'Das Bild aus „Mit KI zeichnen“ wurde als neue Ebene hinzugefügt.',
+      importedMany: '{n} Ebenen aus „Mit KI zeichnen“ hinzugefügt.', move: 'Verschieben',
+      moveTitle: 'Verschieben (V)', scaleLabel: 'Skalieren'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -839,8 +883,8 @@
       theme_joyful: 'Gioioso', theme_mysterious: 'Misterioso',
       aiFormatLabel: 'Formato', aiFormatLandscape: 'Orizzontale',
       aiFormatSquare: 'Quadrato', aiFormatPortrait: 'Verticale',
-      aiQualityLabel: 'Qualità', aiQualityStandard: 'Standard (~10 s)',
-      aiQualityDetailed: 'Dettagliata (~20 s)', aiRefLabel: 'Parti da un’immagine',
+      aiQualityLabel: 'Qualità', aiQualityStandard: 'Standard (~7 s)',
+      aiQualityDetailed: 'Dettagliata (~12 s)', aiRefLabel: 'Parti da un’immagine',
       aiRefHint: 'Facoltativo. Aggiungi uno schizzo o una foto, oppure trascinalo qui, e Aura lo trasformerà.',
       aiRefChoose: 'Scegli un’immagine', aiRefRemove: 'Rimuovi immagine',
       aiGenerate: 'Genera', aiGenerating: 'Sto dipingendo…',
@@ -854,7 +898,13 @@
       aiErrBusy: 'Aura è occupata in questo momento. Riprova tra poco.', aiErrRate: 'Hai raggiunto il limite per ora. Riprova tra {n} min.',
       aiErrNetwork: 'Impossibile raggiungere il server. Controlla la connessione e riprova.',
       aiErrGeneric: 'Qualcosa è andato storto durante la pittura. Riprova.', aiErrFile: 'Questo file non può essere usato. Scegli un’immagine PNG, JPEG o WebP.',
-      aiErrAuth: 'La sessione è scaduta. Accedi di nuovo.', textPlaceholder: 'Scrivi il testo, poi clicca sulla tela'
+      aiErrAuth: 'La sessione è scaduta. Accedi di nuovo.', textPlaceholder: 'Scrivi il testo, poi clicca sulla tela',
+      aiLayersLabel: 'Dividi in livelli', aiLayersHint: 'Disegna lo sfondo e ogni elemento separatamente, così puoi spostarli e modificarli nello studio. Solo in orizzontale e richiede un po’ più di tempo.',
+      aiLStage1: 'Sto pianificando la scena…', aiLStage2: 'Sto disegnando ogni elemento…',
+      aiLStage3: 'Sto ritagliando e disponendo i livelli…', aiOpenStudio: 'Apri nello studio',
+      importedOne: 'L’immagine di Disegna con l’IA è stata aggiunta come nuovo livello.',
+      importedMany: '{n} livelli aggiunti da Disegna con l’IA.', move: 'Sposta',
+      moveTitle: 'Sposta (V)', scaleLabel: 'Scala'
     }
   };
 

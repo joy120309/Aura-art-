@@ -72,7 +72,13 @@
         <div class="ai-actions" id="aiActions" hidden>
           <button id="aiDownloadBtn" type="button"><span class="material-symbols-outlined">download</span><span data-i18n="aiDownload">Download</span></button>
           <button id="aiEditBtn" type="button"><span class="material-symbols-outlined">brush</span><span data-i18n="aiUseAsRef">Edit this image</span></button>
+          <button id="aiStudioBtn" type="button"><span class="material-symbols-outlined">edit</span><span data-i18n="aiOpenStudio">Open in Studio</span></button>
           <button id="aiPostBtn" type="button" class="primary"><span class="material-symbols-outlined">public</span><span id="aiPostLabel" data-i18n="aiPostBtn">Post to gallery</span></button>
+        </div>
+
+        <div class="ai-layerbar" id="aiLayerBar" hidden>
+          <h2 data-i18n="layersTitle">Layers</h2>
+          <div class="ai-layer-chips" id="aiLayerChips"></div>
         </div>
 
         <div class="ai-history" id="aiHistoryWrap" hidden>
@@ -145,6 +151,14 @@
           <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="detailed"><span data-i18n="aiQualityDetailed">Detailed (~20 s)</span></button>
         </div>
 
+        <label class="ai-layers-row" id="aiLayersRow" for="aiLayers">
+          <span class="ai-layers-copy">
+            <span class="ai-layers-title"><span class="material-symbols-outlined icon-fill">layers</span><span data-i18n="aiLayersLabel">Split into layers</span></span>
+            <span class="ai-layers-hint" data-i18n="aiLayersHint">Draws the background and each element separately, so you can move and edit them in the studio. Landscape only, and it takes a little longer.</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="aiLayers"><span class="switch-track"></span></span>
+        </label>
+
         <div class="field-label" data-i18n="aiRefLabel">Start from an image</div>
         <div class="ai-ref" id="aiRef">
           <button type="button" id="aiRefPick" class="ai-ref-pick"><span class="material-symbols-outlined">add_photo_alternate</span><span data-i18n="aiRefChoose">Choose an image</span></button>
@@ -172,6 +186,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/toast.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/handoff.js"></script>
 <script src="js/ai.js"></script>
 </body>
 </html>

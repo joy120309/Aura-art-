@@ -290,11 +290,12 @@ def _too_large(_error):
 # ---------------------------------------------------------------------------
 # Measured on this account with the same sketch: gpt-image-1 at its default
 # quality took ~75 s and returned a 3 MB PNG; gpt-image-2.5-flare at medium
-# quality takes ~9 s, looks better, and returns a ~200 KB JPEG. Models are tried
-# in order and one that isn't available is skipped for good, so a retired model
-# degrades gracefully. Set IMAGE_MODEL to put a specific model first.
+# quality took ~9 s and gpt-image-2.6-flare takes ~5 s, both looking better and
+# returning a ~200 KB JPEG. Models are tried in order; one that doesn't exist on
+# the account is skipped for good, so a retired model degrades gracefully.
+# Set IMAGE_MODEL to put a specific model first.
 IMAGE_MODELS = [
-    m for m in (os.environ.get("IMAGE_MODEL"), "gpt-image-2.5-flare", "gpt-image-1.5", "gpt-image-1") if m
+    m for m in (os.environ.get("IMAGE_MODEL"), "gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-1.5") if m
 ]
 _image_model_index = 0
 
@@ -310,12 +311,23 @@ IMAGE_SIZES = {
 MAX_PROMPT_CHARS = 800
 MAX_REFERENCE_BYTES = 6 * 1024 * 1024
 
+# "Split into layers": a planner model breaks the idea into a background plus a
+# few separate elements, and each is drawn on its own (the elements on a
+# transparent background) so they can be moved and edited as layers.
+LAYER_PLANNER_MODELS = [
+    m for m in (os.environ.get("LAYER_PLANNER_MODEL"), "gpt-5.4-mini", "gpt-4.1-mini") if m
+]
+_planner_index = 0
+MAX_LAYER_ELEMENTS = 4
+
 # Image generation costs real money, so it is only open to signed-in users and
 # each account gets an allowance (env-tunable). The counters live in memory,
-# which is fine for the single gunicorn worker this runs on.
+# which is fine for the single gunicorn worker this runs on. A layered picture
+# draws several images, and each one counts.
 AI_IMAGES_PER_HOUR = int(os.environ.get("AI_IMAGES_PER_HOUR", "30"))
 AI_IMAGES_PER_DAY = int(os.environ.get("AI_IMAGES_PER_DAY", "100"))
 _ai_slots = threading.BoundedSemaphore(int(os.environ.get("AI_MAX_CONCURRENT", "6")))
+_image_calls = threading.BoundedSemaphore(int(os.environ.get("AI_MAX_IMAGE_CALLS", "10")))
 _http = requests.Session()  # keeps the TLS connection to OpenAI warm between images
 
 IDENTITY_LOOKUP_URL = "https://identitytoolkit.googleapis.com/v1/accounts:lookup"
@@ -375,31 +387,36 @@ def _verify_firebase_user(id_token):
     return uid
 
 
-def _claim_image_slot(uid):
-    """Counts one generation against the account's allowance.
+def _claim_image_slots(uid, count=1):
+    """Counts `count` generations against the account's allowance.
 
-    Returns (stamp, 0) when allowed, or (None, seconds_until_allowed)."""
+    Returns (stamps, 0) when allowed, or ([], seconds_until_allowed)."""
     now = time.time()
     with _usage_lock:
         stamps = _usage[uid]
         while stamps and now - stamps[0] >= 86400:
             stamps.popleft()
-        if len(stamps) >= AI_IMAGES_PER_DAY:
-            return None, int(86400 - (now - stamps[0])) + 1
+        if len(stamps) + count > AI_IMAGES_PER_DAY:
+            index = min(len(stamps) - 1, max(0, len(stamps) + count - AI_IMAGES_PER_DAY - 1))
+            return [], int(86400 - (now - stamps[index])) + 1 if stamps else 86400
         recent = [s for s in stamps if now - s < 3600]
-        if len(recent) >= AI_IMAGES_PER_HOUR:
-            return None, int(3600 - (now - recent[0])) + 1
-        stamps.append(now)
-        return now, 0
+        if len(recent) + count > AI_IMAGES_PER_HOUR:
+            index = min(len(recent) - 1, max(0, len(recent) + count - AI_IMAGES_PER_HOUR - 1))
+            return [], int(3600 - (now - recent[index])) + 1 if recent else 3600
+        # Distinct values, so each one can be refunded on its own.
+        claimed = [now + i * 1e-6 for i in range(count)]
+        stamps.extend(claimed)
+        return claimed, 0
 
 
-def _release_image_slot(uid, stamp):
-    """A generation that failed shouldn't use up the account's allowance."""
+def _release_image_slots(uid, claimed):
+    """Generations that failed shouldn't use up the account's allowance."""
     with _usage_lock:
-        try:
-            _usage[uid].remove(stamp)
-        except ValueError:
-            pass
+        for stamp in claimed:
+            try:
+                _usage[uid].remove(stamp)
+            except ValueError:
+                pass
 
 
 def _ai_error(code, message, status, **extra):
@@ -408,6 +425,24 @@ def _ai_error(code, message, status, **extra):
     if "retry_after" in extra:
         response.headers["Retry-After"] = str(extra["retry_after"])
     return response
+
+
+def _authenticate():
+    """Returns (uid, None) for a signed-in user, or (None, an error response)."""
+    if not OPENAI_API_KEY or not FIREBASE_API_KEY:
+        return None, _ai_error("unavailable", "AI drawing isn't set up on this server yet.", 503)
+    header = request.headers.get("Authorization", "")
+    token = header[7:].strip() if header.startswith("Bearer ") else ""
+    if not token:
+        return None, _ai_error("auth", "Please sign in again.", 401)
+    try:
+        uid = _verify_firebase_user(token)
+    except AuthUnavailable as exc:
+        print(f"[auth] could not verify sign-in: {exc}")
+        return None, _ai_error("unavailable", "Couldn't confirm your sign-in right now. Try again in a moment.", 503)
+    if not uid:
+        return None, _ai_error("auth", "Please sign in again.", 401)
+    return uid, None
 
 
 def _decode_reference(data_url):
@@ -453,7 +488,7 @@ def _image_prompt(instruction, theme, has_reference):
     return " ".join(parts)
 
 
-def _request_image(model, prompt, ratio, quality_key, reference):
+def _request_image(model, prompt, ratio, quality_key, reference=None, transparent=False):
     flexible = model.startswith("gpt-image-2")
     fields = {
         "model": model,
@@ -461,9 +496,12 @@ def _request_image(model, prompt, ratio, quality_key, reference):
         "size": IMAGE_SIZES[ratio][0 if flexible else 1],
         "quality": IMAGE_QUALITY[quality_key],
         "n": 1,
-        "output_format": "jpeg",
-        "output_compression": 90,
     }
+    if transparent:
+        # Cut-out elements need an alpha channel; WebP keeps them ~7x smaller than PNG.
+        fields.update(output_format="webp", output_compression=85, background="transparent")
+    else:
+        fields.update(output_format="jpeg", output_compression=90)
     headers = {"Authorization": f"Bearer {OPENAI_API_KEY}"}
     timeout = (10, 150)
     if reference:
@@ -486,34 +524,74 @@ def _openai_error(response):
     return error.get("code") or "", str(error.get("message") or response.text)[:300]
 
 
-def _model_unavailable(response):
+def _model_missing(response):
+    """The model is retired or not on this account (as opposed to a request problem)."""
     if response.status_code in (403, 404):
         return True
     if response.status_code == 400:
         text = response.text.lower()
-        return "model" in text and any(
-            phrase in text for phrase in ("not found", "does not exist", "not supported", "unsupported")
-        )
+        return "model" in text and ("does not exist" in text or "not found" in text)
     return False
+
+
+def _model_unavailable(response):
+    """This model can't take the request: missing, or it lacks a feature the request needs."""
+    if _model_missing(response):
+        return True
+    if response.status_code == 400:
+        text = response.text.lower()
+        return "model" in text and ("not supported" in text or "unsupported" in text)
+    return False
+
+
+def _generate_with_fallback(prompt, ratio, quality_key, reference=None, transparent=False):
+    """Walks IMAGE_MODELS until one answers.
+
+    Returns (response, model); the response is the last failure if none did, or
+    None if every model has been ruled out."""
+    global _image_model_index
+    response = model = None
+    for index in range(_image_model_index, len(IMAGE_MODELS)):
+        model = IMAGE_MODELS[index]
+        with _image_calls:
+            response = _request_image(model, prompt, ratio, quality_key, reference, transparent)
+        if response.status_code == 200 or not _model_unavailable(response):
+            return response, model
+        print(f"[image] model {model} can't take this request ({response.status_code}), trying the next one")
+        if _model_missing(response):
+            _image_model_index = max(_image_model_index, index + 1)
+    if _image_model_index >= len(IMAGE_MODELS):
+        _image_model_index = 0  # every model failed; start over from the best one next time
+    return response, model
+
+
+def _image_failure(response):
+    """The error to send back for an image request that didn't succeed."""
+    if response is None or _model_unavailable(response):
+        return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
+    code, message = _openai_error(response)
+    print(f"[image] OpenAI error {response.status_code} {code}: {message}")
+    if code in ("moderation_blocked", "content_policy_violation"):
+        return _ai_error("blocked", "That prompt can't be turned into an image.", 422)
+    if code in ("insufficient_quota", "billing_hard_limit_reached"):
+        return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
+    if response.status_code == 429:
+        return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
+    return _ai_error("failed", "The image couldn't be generated. Try again.", 502, detail=message[:200])
+
+
+def _image_b64(response):
+    try:
+        return response.json()["data"][0]["b64_json"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
 
 
 @app.route("/api/generate", methods=["POST"])
 def generate_image():
-    global _image_model_index
-    if not OPENAI_API_KEY or not FIREBASE_API_KEY:
-        return _ai_error("unavailable", "AI drawing isn't set up on this server yet.", 503)
-
-    header = request.headers.get("Authorization", "")
-    token = header[7:].strip() if header.startswith("Bearer ") else ""
-    if not token:
-        return _ai_error("auth", "Please sign in again.", 401)
-    try:
-        uid = _verify_firebase_user(token)
-    except AuthUnavailable as exc:
-        print(f"[auth] could not verify sign-in: {exc}")
-        return _ai_error("unavailable", "Couldn't confirm your sign-in right now. Try again in a moment.", 503)
-    if not uid:
-        return _ai_error("auth", "Please sign in again.", 401)
+    uid, failure = _authenticate()
+    if failure:
+        return failure
 
     data = request.get_json(silent=True) or {}
     instruction = " ".join(str(data.get("prompt") or "").split())[:MAX_PROMPT_CHARS]
@@ -529,48 +607,24 @@ def generate_image():
     if not instruction and not reference:
         return _ai_error("empty", "Write a prompt first.", 400)
 
-    stamp, wait = _claim_image_slot(uid)
-    if stamp is None:
+    claimed, wait = _claim_image_slots(uid, 1)
+    if not claimed:
         return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
     if not _ai_slots.acquire(blocking=False):
-        _release_image_slot(uid, stamp)
+        _release_image_slots(uid, claimed)
         return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
 
     try:
         prompt = _image_prompt(instruction, theme, bool(reference))
         started = time.time()
-        response = None
-        model = None
-        for index in range(_image_model_index, len(IMAGE_MODELS)):
-            model = IMAGE_MODELS[index]
-            response = _request_image(model, prompt, ratio, quality_key, reference)
-            if response.status_code != 200 and _model_unavailable(response):
-                print(f"[image] model {model} unavailable ({response.status_code}), trying the next one")
-                _image_model_index = max(_image_model_index, index + 1)
-                continue
-            break
+        response, model = _generate_with_fallback(prompt, ratio, quality_key, reference)
+        if response is None or response.status_code != 200:
+            _release_image_slots(uid, claimed)
+            return _image_failure(response)
 
-        if response is None or (response.status_code != 200 and _model_unavailable(response)):
-            _image_model_index = 0  # every model failed; start over from the best one next time
-            _release_image_slot(uid, stamp)
-            return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
-
-        if response.status_code != 200:
-            code, message = _openai_error(response)
-            print(f"[image] OpenAI error {response.status_code} {code}: {message}")
-            _release_image_slot(uid, stamp)
-            if code in ("moderation_blocked", "content_policy_violation"):
-                return _ai_error("blocked", "That prompt can't be turned into an image.", 422)
-            if code in ("insufficient_quota", "billing_hard_limit_reached"):
-                return _ai_error("unavailable", "AI drawing is temporarily unavailable.", 503)
-            if response.status_code == 429:
-                return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
-            return _ai_error("failed", "The image couldn't be generated. Try again.", 502, detail=message[:200])
-
-        try:
-            b64_image = response.json()["data"][0]["b64_json"]
-        except (ValueError, KeyError, IndexError, TypeError):
-            _release_image_slot(uid, stamp)
+        b64_image = _image_b64(response)
+        if not b64_image:
+            _release_image_slots(uid, claimed)
             return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
 
         seconds = time.time() - started
@@ -578,8 +632,235 @@ def generate_image():
         return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1))
     except requests.RequestException as exc:
         print(f"[image] request failed: {exc!r}")
-        _release_image_slot(uid, stamp)
+        _release_image_slots(uid, claimed)
         return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
+    finally:
+        _ai_slots.release()
+
+
+# ---------------------------------------------------------------------------
+# AI Draw, "split into layers": a background plus separate elements.
+# ---------------------------------------------------------------------------
+LAYER_PLANNER_SYSTEM = """You split an illustration idea into separate layers for a layered drawing app. Reply with JSON only.
+The canvas is a 3:2 landscape picture. Return:
+{
+  "style": "<one sentence, in English, on medium, palette, lighting and mood that every layer shares>",
+  "background": "<in English: what the background plate shows (sky, ground, distant scenery). It must NOT contain any of the elements below>",
+  "elements": [
+    {"name": "<one or two words, written in the language named in the request>",
+     "label": "<the same thing in English, one or two words>",
+     "description": "<in English: what to draw: ONE self-contained subject, with pose, facing direction and key details>",
+     "box": {"x": <0-1 left edge>, "y": <0-1 top edge>, "w": <0-1 width>, "h": <0-1 height>}}
+  ]
+}
+Rules: 2 to 4 elements, listed back to front; use 3 or 4 when the idea has that many distinct things. Each element is a solid, recognizable thing that can stand on its own: a character, animal, building, tree, vehicle or prop. Never an effect or particles (no light rays, falling leaves, smoke, rain, sparkles, shadows) and no scenery or ground. "box" is where it sits in the final composition, as fractions of the canvas, with a realistic aspect ratio (a standing figure is taller than wide) and fully inside the canvas. The background alone must still look like a complete, pleasant empty scene. Stay faithful to the idea and don't add people or animals it doesn't imply. No text or lettering anywhere."""
+
+
+class PlanError(Exception):
+    def __init__(self, code, message, status):
+        super().__init__(message)
+        self.code, self.message, self.status = code, message, status
+
+
+def _short(value, limit):
+    text = " ".join(str(value or "").split())
+    return "".join(ch for ch in text if ch.isprintable())[:limit]
+
+
+def _clean_plan(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("plan is not an object")
+    background = _short(raw.get("background"), 500)
+    elements = []
+    for item in (raw.get("elements") or [])[:12]:
+        if len(elements) >= MAX_LAYER_ELEMENTS:
+            break
+        if not isinstance(item, dict) or not isinstance(item.get("box"), dict):
+            continue
+        name = _short(item.get("name"), 30)
+        description = _short(item.get("description"), 400)
+        try:
+            x, y, w, h = (float(item["box"][key]) for key in ("x", "y", "w", "h"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        w = min(max(w, 0.06), 1.0)
+        h = min(max(h, 0.06), 1.0)
+        x = min(max(x, 0.0), 1.0 - w)
+        y = min(max(y, 0.0), 1.0 - h)
+        if name and description:
+            elements.append({
+                "name": name,
+                "label": _short(item.get("label"), 30) or name,
+                "description": description,
+                "box": {"x": x, "y": y, "w": w, "h": h},
+            })
+    if not background or not elements:
+        raise ValueError("plan is missing a background or elements")
+    return {"style": _short(raw.get("style"), 300), "background": background, "elements": elements}
+
+
+def _plan_layers(idea, style_label, language):
+    global _planner_index
+    messages = [
+        {"role": "system", "content": LAYER_PLANNER_SYSTEM},
+        {"role": "user", "content": (
+            f"Idea: {idea}\nRequested style: {style_label or 'your choice; make it cohesive and attractive'}\n"
+            f"Write each element's \"name\" in {language}."
+        )},
+    ]
+    response = None
+    for index in range(_planner_index, len(LAYER_PLANNER_MODELS)):
+        model = LAYER_PLANNER_MODELS[index]
+        body = {"model": model, "response_format": {"type": "json_object"}, "messages": messages}
+        if model.startswith(("gpt-5", "o1", "o3", "o4")):
+            body.update(max_completion_tokens=1500, reasoning_effort="low")
+        else:
+            body.update(max_tokens=900, temperature=0.7)
+        response = _http.post(
+            OPENAI_CHAT_URL,
+            headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
+            json=body,
+            timeout=(10, 60),
+        )
+        if response.status_code != 200 and _model_missing(response):
+            print(f"[layers] planner {model} unavailable, trying the next one")
+            _planner_index = max(_planner_index, index + 1)
+            continue
+        break
+    if response is None or response.status_code != 200:
+        if _planner_index >= len(LAYER_PLANNER_MODELS):
+            _planner_index = 0
+        status = response.status_code if response is not None else 0
+        print(f"[layers] planner failed ({status})")
+        if status == 429:
+            raise PlanError("busy", "Aura is busy right now. Try again in a moment.", 429)
+        raise PlanError("failed", "The scene couldn't be planned. Try again.", 502)
+    try:
+        return _clean_plan(json.loads(response.json()["choices"][0]["message"]["content"]))
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        print(f"[layers] unusable plan: {exc!r}")
+        raise PlanError("failed", "The scene couldn't be planned. Try again.", 502)
+
+
+def _ratio_for_box(box):
+    aspect = (box["w"] * 900) / max(1.0, box["h"] * 600)
+    return "landscape" if aspect > 1.25 else "portrait" if aspect < 0.8 else "square"
+
+
+def _layer_jobs(plan, theme):
+    """(kind, prompt, ratio, transparent) for the background and each element."""
+    style = " ".join(part for part in (_sentence(plan["style"]), f"Style: {THEME_LABELS[theme]}." if theme in THEME_LABELS else "") if part)
+    labels = ", ".join(e["label"] for e in plan["elements"])
+    jobs = [(
+        "background",
+        f"{_sentence(plan['background'])} {style} An empty scene: do NOT include any {labels} or any other main subject. "
+        "A complete, well-composed picture that fills the whole frame. No text, no watermark, no border.",
+        "landscape",
+        False,
+    )]
+    for element in plan["elements"]:
+        jobs.append((
+            "element",
+            f"{_sentence(element['description'])} {style} Draw ONLY this one subject as an isolated cut-out element on a "
+            "transparent background: no ground, no shadow, no scenery, no other objects; the whole subject fully visible "
+            "with a margin around it. No text, no watermark.",
+            _ratio_for_box(element["box"]),
+            True,
+        ))
+    return jobs
+
+
+@app.route("/api/generate-layers", methods=["POST"])
+def generate_layers():
+    uid, failure = _authenticate()
+    if failure:
+        return failure
+
+    data = request.get_json(silent=True) or {}
+    idea = " ".join(str(data.get("prompt") or "").split())[:MAX_PROMPT_CHARS]
+    theme = str(data.get("theme") or "")
+    quality_key = data.get("quality") if data.get("quality") in IMAGE_QUALITY else "standard"
+    language = LANGUAGE_NAMES.get(data.get("lang"), "English")
+    if not idea:
+        return _ai_error("empty", "Write a prompt first.", 400)
+
+    # The plan decides how many images this takes; hold the most it could be
+    # for now and hand back what turns out not to be needed.
+    claimed, wait = _claim_image_slots(uid, 1 + MAX_LAYER_ELEMENTS)
+    if not claimed:
+        return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
+    if not _ai_slots.acquire(blocking=False):
+        _release_image_slots(uid, claimed)
+        return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
+
+    try:
+        started = time.time()
+        try:
+            plan = _plan_layers(idea, THEME_LABELS.get(theme, ""), language)
+        except PlanError as exc:
+            _release_image_slots(uid, claimed)
+            return _ai_error(exc.code, exc.message, exc.status)
+        except requests.RequestException as exc:
+            print(f"[layers] planner request failed: {exc!r}")
+            _release_image_slots(uid, claimed)
+            return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
+        planned = time.time() - started
+
+        needed = 1 + len(plan["elements"])
+        _release_image_slots(uid, claimed[needed:])
+        claimed = claimed[:needed]
+        jobs = _layer_jobs(plan, theme)
+
+        def draw(job):
+            _kind, prompt, ratio, transparent = job
+            for attempt in range(2):
+                try:
+                    response, model = _generate_with_fallback(prompt, ratio, quality_key, None, transparent)
+                except requests.RequestException as exc:
+                    print(f"[layers] image request failed: {exc!r}")
+                    response, model = None, None
+                if response is not None and response.status_code in (429, 500, 502, 503) and attempt == 0:
+                    time.sleep(1.5)  # a short burst of parallel images can brush the rate limit
+                    continue
+                return response, model
+            return None, None
+
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            outcomes = list(pool.map(draw, jobs))
+
+        background_response, model = outcomes[0]
+        if background_response is None or background_response.status_code != 200 or not _image_b64(background_response):
+            _release_image_slots(uid, claimed)
+            if background_response is not None and background_response.status_code == 200:
+                return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
+            return _image_failure(background_response)
+
+        elements, refund = [], []
+        for stamp, element, (response, _model) in zip(claimed[1:], plan["elements"], outcomes[1:]):
+            b64_image = _image_b64(response) if response is not None and response.status_code == 200 else None
+            if b64_image:
+                elements.append({
+                    "name": element["name"],
+                    "box": element["box"],
+                    "image": f"data:image/webp;base64,{b64_image}",
+                })
+            else:
+                refund.append(stamp)
+        _release_image_slots(uid, refund)
+        if not elements:
+            _release_image_slots(uid, claimed)
+            return _ai_error("failed", "The layers couldn't be generated. Try again.", 502)
+
+        seconds = time.time() - started
+        print(f"[layers] {model} {IMAGE_QUALITY[quality_key]} plan {planned:.1f}s total {seconds:.1f}s "
+              f"elements {len(elements)}/{len(plan['elements'])}")
+        return jsonify(
+            layers=True,
+            background={"image": f"data:image/jpeg;base64,{_image_b64(background_response)}"},
+            elements=elements,
+            model=model,
+            seconds=round(seconds, 1),
+        )
     finally:
         _ai_slots.release()
 
