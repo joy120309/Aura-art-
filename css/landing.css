@@ -789,6 +789,7 @@ html.js .tile {
 }
 .tile:nth-child(1) { --i: 0; } .tile:nth-child(2) { --i: 1; } .tile:nth-child(3) { --i: 2; } .tile:nth-child(4) { --i: 3; }
 .tile:nth-child(5) { --i: 4; } .tile:nth-child(6) { --i: 5; } .tile:nth-child(7) { --i: 6; } .tile:nth-child(8) { --i: 7; }
+.tile:nth-child(9) { --i: 8; }
 .tile-icon { transition: transform .35s cubic-bezier(.2, 1.25, .3, 1), box-shadow .3s ease; }
 .tile:hover .tile-icon {
   transform: scale(1.07) rotate(-2.5deg);

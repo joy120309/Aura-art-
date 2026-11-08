@@ -1,0 +1,718 @@
+// The GIF page: pictures (uploaded, generated, or sent over from AI Draw) become
+// layers you can move, resize, rotate and animate, then export as a looping GIF.
+(() => {
+  const t = window.AuraI18n.t;
+  const core = window.GifCore;
+  if (!core || !window.GifEnc) return;
+  const $ = (id) => document.getElementById(id);
+  const { W, H, MOTIONS, NO_STRENGTH, STILL, POOL } = core;
+
+  const SRC_W = 1800;          // layer pictures are kept at 2x, so zooming in stays sharp
+  const SRC_H = 1200;
+  const MAX_LAYERS = 12;
+  const LAYERED_EXTRA = 5;     // a layered AI picture adds a background plus up to 4 elements
+  const REQUEST_TIMEOUT_MS = 175000;
+
+  const stage = $('gpStage');
+  const ctx = stage.getContext('2d');
+  const frameEl = $('gpFrame');
+  const emptyEl = $('gpEmpty');
+  const resultImg = $('gpResult');
+  const fileInput = $('gpFile');
+  const layerList = $('gpLayers');
+  const inspector = $('gpInspector');
+  const scaleEl = $('gpScale'), scaleVal = $('gpScaleVal');
+  const rotateEl = $('gpRotate'), rotateVal = $('gpRotateVal');
+  const opacityEl = $('gpOpacity'), opacityVal = $('gpOpacityVal');
+  const motionEl = $('gpMotion'), speedEl = $('gpSpeed'), strengthEl = $('gpStrength');
+  const durationEl = $('gpDuration'), durationVal = $('gpDurationVal');
+  const fpsEl = $('gpFps'), sizeEl = $('gpSize');
+  const makeBtn = $('gpMakeBtn'), backBtn = $('gpBackBtn'), downloadLink = $('gpDownload');
+  const editView = $('gpEdit'), doneView = $('gpDone');
+  const bar = $('gpBar'), barFill = bar.firstElementChild;
+  const statusEl = $('gpStatus');
+  const playBtn = $('gpPlayBtn');
+  const promptEl = $('gpPrompt'), layeredEl = $('gpLayered');
+  const generateBtn = $('gpGenerateBtn'), genStatus = $('gpGenStatus');
+
+  const layers = [];           // back to front
+  let nextId = 1;
+  let selectedId = null;
+  let seconds = 3;
+  let fps = 15;
+  let startedAt = performance.now();
+  let frozen = null;           // null while the preview runs; otherwise the time (0..1) it is held at
+  let userPaused = false;
+  let dragging = null;
+  let dirty = true;
+  let busy = false;
+  let generating = false;
+  let cancelled = false;
+  let resultUrl = null;
+
+  const authReady = new Promise((resolve) => {
+    const stop = firebase.auth().onAuthStateChanged((user) => {
+      if (user) { stop(); resolve(user); }
+    });
+  });
+
+  // ---------- Small helpers ----------
+  const selected = () => layers.find((l) => l.id === selectedId) || null;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const fillRange = (el) => el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+  const motionLabel = (m) => t('motion' + m[0].toUpperCase() + m.slice(1));
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function srcCanvas() {
+    const c = document.createElement('canvas');
+    c.width = SRC_W;
+    c.height = SRC_H;
+    return c;
+  }
+
+  // A picture, fitted whole inside the layer canvas.
+  function canvasFromImage(img) {
+    const c = srcCanvas();
+    const s = Math.min(SRC_W / img.naturalWidth, SRC_H / img.naturalHeight);
+    const w = img.naturalWidth * s;
+    const h = img.naturalHeight * s;
+    const cx = c.getContext('2d');
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(img, (SRC_W - w) / 2, (SRC_H - h) / 2, w, h);
+    return c;
+  }
+
+  // Trims a cut-out to what is drawn and fits it into the box the plan gave it.
+  function placeElement(img, box) {
+    const src = document.createElement('canvas');
+    src.width = img.naturalWidth;
+    src.height = img.naturalHeight;
+    const sctx = src.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(img, 0, 0);
+    const data = sctx.getImageData(0, 0, src.width, src.height);
+    const px = data.data;
+    let minX = src.width, minY = src.height, maxX = -1, maxY = -1;
+    for (let y = 0, i = 0; y < src.height; y++) {
+      for (let x = 0; x < src.width; x++, i += 4) {
+        const a = px[i + 3];
+        if (a < 10) { px[i + 3] = 0; continue; }   // stray specks of near-transparent noise
+        if (a >= 235) px[i + 3] = 255;             // cut-outs come back very slightly see-through
+        if (a > 24) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    sctx.putImageData(data, 0, 0);
+    const sw = maxX - minX + 1;
+    const sh = maxY - minY + 1;
+    const bx = box.x * SRC_W, by = box.y * SRC_H, bw = box.w * SRC_W, bh = box.h * SRC_H;
+    const scale = Math.min(bw / sw, bh / sh, 2);
+    const dw = sw * scale, dh = sh * scale;
+    const out = srcCanvas();
+    const octx = out.getContext('2d');
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(src, minX, minY, sw, sh, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+    return out;
+  }
+
+  function makeThumb(canvas, box) {
+    const thumb = document.createElement('canvas');
+    thumb.width = 108;
+    thumb.height = 72;
+    const sx = canvas.width / W, sy = canvas.height / H;
+    const fit = Math.min(thumb.width / box.w, thumb.height / box.h);
+    const tctx = thumb.getContext('2d');
+    tctx.imageSmoothingQuality = 'high';
+    tctx.drawImage(canvas, box.x * sx, box.y * sy, box.w * sx, box.h * sy,
+      (thumb.width - box.w * fit) / 2, (thumb.height - box.h * fit) / 2, box.w * fit, box.h * fit);
+    return thumb.toDataURL('image/png');
+  }
+
+  function toast(key, kind) {
+    window.showToast(t(key), kind || '');
+  }
+
+  // ---------- Layers ----------
+  function addLayer(name, canvas, scale = 1) {
+    const pivot = core.contentBox(canvas);
+    const layer = {
+      id: nextId++,
+      name,
+      canvas,
+      visible: true,
+      opacity: 100,
+      cfg: { ...STILL },
+      pivot,
+      base: { dx: 0, dy: 0, scale, rot: 0 },
+      thumb: makeThumb(canvas, pivot.box)
+    };
+    layers.push(layer);
+    return layer;
+  }
+
+  const layerName = (file) => (file.name || '').replace(/\.[^.]+$/, '').slice(0, 30) || `${t('layer')} ${nextId}`;
+
+  // The first picture gets a gentle camera push-in; later ones a motion each.
+  function defaultCfg(isFirst, movingCount) {
+    return isFirst ? { motion: 'zoom', speed: 1, strength: 30 } : { ...POOL[movingCount % POOL.length] };
+  }
+
+  function layersChanged() {
+    renderLayers();
+    syncInspector();
+    dirty = true;
+  }
+
+  function select(id) {
+    selectedId = id;
+    layersChanged();
+  }
+
+  function removeLayer(id) {
+    const i = layers.findIndex((l) => l.id === id);
+    if (i < 0) return;
+    layers.splice(i, 1);
+    if (selectedId === id) selectedId = layers.length ? layers[Math.min(i, layers.length - 1)].id : null;
+    layersChanged();
+  }
+
+  function moveLayer(id, step) {
+    const i = layers.findIndex((l) => l.id === id);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= layers.length) return;
+    [layers[i], layers[j]] = [layers[j], layers[i]];
+    layersChanged();
+  }
+
+  function renderLayers() {
+    layerList.textContent = '';
+    layers.slice().reverse().forEach((layer, row) => {
+      const li = document.createElement('li');
+      li.className = 'gp-layer' + (layer.id === selectedId ? ' selected' : '') + (layer.visible ? '' : ' off');
+      const thumb = document.createElement('img');
+      thumb.className = 'gp-thumb';
+      thumb.src = layer.thumb;
+      thumb.alt = '';
+      const name = document.createElement('span');
+      name.className = 'gp-layer-name';
+      name.textContent = layer.name;
+      const button = (icon, title, disabled, handler) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'icon-btn';
+        b.title = title;
+        b.disabled = disabled;
+        b.innerHTML = '<span class="material-symbols-outlined"></span>';
+        b.firstChild.textContent = icon;
+        b.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
+        return b;
+      };
+      li.append(
+        thumb, name,
+        button(layer.visible ? 'visibility' : 'visibility_off', t('layerVisTitle'), false, () => { layer.visible = !layer.visible; layersChanged(); }),
+        button('keyboard_arrow_up', t('gpForward'), row === 0, () => moveLayer(layer.id, 1)),
+        button('keyboard_arrow_down', t('gpBackward'), row === layers.length - 1, () => moveLayer(layer.id, -1)),
+        button('delete', t('deleteLayerTitle'), false, () => removeLayer(layer.id))
+      );
+      li.addEventListener('click', () => select(layer.id));
+      layerList.appendChild(li);
+    });
+    const hasLayers = layers.length > 0;
+    emptyEl.hidden = hasLayers || busy;
+    makeBtn.disabled = !layers.some((l) => l.visible) || busy;
+  }
+
+  // ---------- The selected layer ----------
+  function fillMotionOptions() {
+    const current = motionEl.value;
+    motionEl.textContent = '';
+    MOTIONS.forEach((m) => {
+      const o = document.createElement('option');
+      o.value = m;
+      o.textContent = motionLabel(m);
+      motionEl.appendChild(o);
+    });
+    motionEl.value = current || 'none';
+  }
+
+  function syncInspector() {
+    const layer = selected();
+    inspector.hidden = !layer;
+    if (!layer) return;
+    scaleEl.value = Math.round(layer.base.scale * 100);
+    rotateEl.value = Math.round((layer.base.rot * 180) / Math.PI);
+    opacityEl.value = layer.opacity;
+    motionEl.value = layer.cfg.motion;
+    speedEl.value = String(layer.cfg.speed);
+    strengthEl.value = layer.cfg.strength;
+    scaleVal.textContent = scaleEl.value + '%';
+    rotateVal.textContent = rotateEl.value + '°';
+    opacityVal.textContent = opacityEl.value + '%';
+    strengthEl.hidden = NO_STRENGTH.has(layer.cfg.motion);
+    speedEl.hidden = layer.cfg.motion === 'none';
+    [scaleEl, rotateEl, opacityEl, strengthEl].forEach(fillRange);
+  }
+
+  scaleEl.addEventListener('input', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.base.scale = scaleEl.value / 100;
+    scaleVal.textContent = scaleEl.value + '%';
+    fillRange(scaleEl);
+    dirty = true;
+  });
+  rotateEl.addEventListener('input', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.base.rot = (rotateEl.value * Math.PI) / 180;
+    rotateVal.textContent = rotateEl.value + '°';
+    fillRange(rotateEl);
+    dirty = true;
+  });
+  opacityEl.addEventListener('input', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.opacity = Number(opacityEl.value);
+    opacityVal.textContent = opacityEl.value + '%';
+    fillRange(opacityEl);
+    dirty = true;
+  });
+  motionEl.addEventListener('change', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.cfg.motion = motionEl.value;
+    syncInspector();
+    resume(true);
+  });
+  speedEl.addEventListener('change', () => {
+    const layer = selected();
+    if (layer) layer.cfg.speed = Number(speedEl.value);
+  });
+  strengthEl.addEventListener('input', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.cfg.strength = Number(strengthEl.value);
+    fillRange(strengthEl);
+  });
+
+  // ---------- Looks ----------
+  function randomCfg(layer) {
+    if (core.covers(layer)) {
+      const cameras = ['zoom', 'pan', 'shake'];
+      return { motion: cameras[Math.floor(Math.random() * cameras.length)], speed: 1, strength: 25 + Math.round(Math.random() * 25) };
+    }
+    const pick = POOL[Math.floor(Math.random() * POOL.length)];
+    return { motion: pick.motion, speed: Math.random() < 0.4 ? 2 : 1, strength: 25 + Math.round(Math.random() * 35) };
+  }
+
+  function applyLook(name) {
+    const shown = layers.filter((l) => l.visible);
+    const n = shown.length;
+    if (!n) return;
+    let moving = 0;
+    shown.forEach((layer, i) => {
+      const depth = n > 1 ? i / (n - 1) : 1;      // 0 = the back, 1 = the front
+      switch (name) {
+        case 'zoom': layer.cfg = { motion: 'zoom', speed: 1, strength: n === 1 ? 35 : Math.round(30 + 30 * depth) }; break;
+        case 'pan': layer.cfg = { motion: 'pan', speed: 1, strength: 35 }; break;
+        // Nearer layers travel further than far ones: a cheap fake of depth.
+        case 'parallax': layer.cfg = { motion: 'pan', speed: 1, strength: n === 1 ? 40 : Math.round(15 + 55 * depth) }; break;
+        case 'shake': layer.cfg = { motion: 'shake', speed: 1, strength: 30 }; break;
+        case 'float':
+          layer.cfg = core.covers(layer) ? { ...STILL } : { ...POOL[moving++ % POOL.length] };
+          break;
+        default: layer.cfg = randomCfg(layer);
+      }
+    });
+    if (name === 'float' && !moving) shown[shown.length - 1].cfg = { motion: 'zoom', speed: 1, strength: 25 };
+    syncInspector();
+    resume(true);
+  }
+
+  $('gpLooks').addEventListener('click', (e) => {
+    const button = e.target.closest('.gp-look');
+    if (button) applyLook(button.dataset.look);
+  });
+
+  // ---------- The stage ----------
+  const now01 = () => (frozen !== null ? frozen : (((performance.now() - startedAt) / 1000) / seconds) % 1);
+
+  function pause() {
+    if (frozen === null) frozen = now01();
+  }
+
+  // `restart`: begin the loop from its start (after a change of motion or length).
+  function resume(restart) {
+    if (userPaused) { dirty = true; return; }
+    if (restart || frozen === null) startedAt = performance.now();
+    else startedAt = performance.now() - frozen * seconds * 1000;
+    frozen = null;
+  }
+
+  function setUserPaused(on) {
+    userPaused = on;
+    if (on) pause(); else resume(false);
+    $('gpPlayIcon').textContent = on ? 'play_arrow' : 'pause';
+    const key = on ? 'gpPlay' : 'gpPause';
+    $('gpPlayLabel').setAttribute('data-i18n', key);
+    $('gpPlayLabel').textContent = t(key);
+    dirty = true;
+  }
+
+  function drawOutline(time) {
+    const layer = selected();
+    if (!layer || !layer.visible) return;
+    const pts = core.corners(layer, time);
+    const k = stage.width / W;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x * k, p.y * k) : ctx.moveTo(p.x * k, p.y * k)));
+    ctx.closePath();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#0a84ff';
+    ctx.setLineDash([10, 7]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (busy || !resultImg.hidden) return;
+    if (frozen !== null && !dirty) return;
+    dirty = false;
+    const time = now01();
+    core.drawFrame(ctx, stage.width, stage.height, layers, time);
+    drawOutline(time);
+  }
+  requestAnimationFrame(frame);
+
+  function stagePoint(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) * W) / r.width, y: ((e.clientY - r.top) * H) / r.height };
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (busy || !layers.length) return;
+    const p = stagePoint(e);
+    pause();                                         // freeze the pose being grabbed
+    const hit = core.hitTest(layers, p.x, p.y, frozen);
+    selectedId = hit ? hit.id : null;
+    layersChanged();
+    if (hit) {
+      dragging = { layer: hit, x: p.x, y: p.y, dx: hit.base.dx, dy: hit.base.dy };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add('dragging');
+    } else if (!userPaused) {
+      resume(false);
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const p = stagePoint(e);
+    dragging.layer.base.dx = dragging.dx + (p.x - dragging.x);
+    dragging.layer.base.dy = dragging.dy + (p.y - dragging.y);
+    dirty = true;
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = null;
+    stage.classList.remove('dragging');
+    if (!userPaused) resume(false);
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      removeLayer(selectedId);
+    }
+  });
+
+  playBtn.addEventListener('click', () => setUserPaused(!userPaused));
+
+  // ---------- Adding pictures ----------
+  async function addFiles(fileList) {
+    const files = Array.from(fileList).filter((f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
+    if (!files.length) {
+      toast('aiErrFile', 'error');
+      return;
+    }
+    let added = 0;
+    for (const file of files) {
+      if (layers.length >= MAX_LAYERS) { window.showToast(t('gpLimit').replace('{n}', MAX_LAYERS), 'error'); break; }
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImage(url);
+        const first = layers.length === 0;
+        const moving = layers.filter((l) => l.cfg.motion !== 'none').length;
+        // Later pictures start smaller, so what is underneath stays visible.
+        const layer = addLayer(layerName(file), canvasFromImage(img), first ? 1 : 0.55);
+        layer.cfg = defaultCfg(first, moving);
+        selectedId = layer.id;
+        added++;
+      } catch (e) { /* not a picture the browser can read: skipped */ } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    if (!added) toast('aiErrFile', 'error');
+    layersChanged();
+    resume(true);
+  }
+
+  $('gpAddBtn').addEventListener('click', () => fileInput.click());
+  emptyEl.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+
+  // A picture can be dropped (or pasted) anywhere on the page.
+  const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  ['dragenter', 'dragover'].forEach((type) => document.addEventListener(type, (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    frameEl.classList.add('drag');
+  }));
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) frameEl.classList.remove('drag'); });
+  document.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    frameEl.classList.remove('drag');
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  });
+  document.addEventListener('paste', (e) => {
+    if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files);
+  });
+
+  // ---------- Generate with AI ----------
+  function errorMessage(code, retryAfter) {
+    switch (code) {
+      case 'empty': return t('aiErrEmpty');
+      case 'blocked': return t('aiErrBlocked');
+      case 'busy': return t('aiErrBusy');
+      case 'rate_limited': return t('aiErrRate').replace('{n}', Math.max(1, Math.ceil((retryAfter || 60) / 60)));
+      case 'auth': return t('aiErrAuth');
+      case 'network': return t('aiErrNetwork');
+      default: return t('aiErrGeneric');
+    }
+  }
+
+  function setGenerating(on) {
+    generating = on;
+    generateBtn.disabled = on;
+    generateBtn.classList.toggle('busy', on);
+    $('gpGenerateIcon').textContent = on ? 'progress_activity' : 'auto_awesome';
+    $('gpGenerateIcon').classList.toggle('icon-fill', !on);
+    const key = on ? 'gpGenerating' : 'gpGenerate';
+    $('gpGenerateLabel').setAttribute('data-i18n', key);
+    $('gpGenerateLabel').textContent = t(key);
+  }
+
+  async function generate() {
+    if (generating || busy) return;
+    const prompt = promptEl.value.trim();
+    const layered = layeredEl.checked;
+    genStatus.textContent = '';
+    genStatus.className = 'ai-status';
+    if (!prompt) {
+      genStatus.textContent = t('aiErrEmpty');
+      genStatus.className = 'ai-status error';
+      promptEl.focus();
+      return;
+    }
+    if (layers.length + (layered ? LAYERED_EXTRA : 1) > MAX_LAYERS) {
+      window.showToast(t('gpLimit').replace('{n}', MAX_LAYERS), 'error');
+      return;
+    }
+    setGenerating(true);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const user = firebase.auth().currentUser || await authReady;
+      const token = await user.getIdToken();
+      let response;
+      try {
+        response = await fetch(layered ? '/api/generate-layers' : '/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ prompt, ratio: 'landscape', quality: 'standard', lang: window.AuraI18n.getLang() }),
+          signal: controller.signal
+        });
+      } catch (e) {
+        throw Object.assign(new Error('network'), { code: 'network' });
+      }
+      let data = null;
+      try { data = await response.json(); } catch (e) { /* not JSON */ }
+      const ok = response.ok && data && (layered ? data.background && data.elements : data.image);
+      if (!ok) {
+        throw Object.assign(new Error('failed'), {
+          code: (data && data.code) || (response.status === 401 ? 'auth' : 'failed'),
+          retryAfter: Number(response.headers.get('Retry-After')) || (data && data.retry_after)
+        });
+      }
+
+      const wasEmpty = layers.length === 0;
+      if (layered) {
+        const images = await Promise.all([data.background.image, ...data.elements.map((el) => el.image)].map(loadImage));
+        const bg = addLayer(t('background'), canvasFromImage(images[0]));
+        selectedId = bg.id;
+        data.elements.forEach((el, i) => {
+          const canvas = placeElement(images[i + 1], el.box);
+          if (canvas) selectedId = addLayer(el.name, canvas).id;
+        });
+        layersChanged();
+        // A layered picture is made for parallax; tell the user nothing, just show it moving.
+        const added = layers.slice(-(data.elements.length + 1));
+        if (wasEmpty) applyLook('parallax');
+        else added.forEach((l, i) => { l.cfg = i === 0 ? { ...STILL } : { ...POOL[(i - 1) % POOL.length] }; });
+      } else {
+        const img = await loadImage(data.image);
+        const layer = addLayer(prompt.slice(0, 30), canvasFromImage(img), wasEmpty ? 1 : 0.55);
+        layer.cfg = defaultCfg(wasEmpty, layers.filter((l) => l.cfg.motion !== 'none').length);
+        selectedId = layer.id;
+        layersChanged();
+      }
+      resume(true);
+      promptEl.value = '';
+    } catch (err) {
+      genStatus.textContent = errorMessage(err.code, err.retryAfter);
+      genStatus.className = 'ai-status error';
+    } finally {
+      clearTimeout(abortTimer);
+      setGenerating(false);
+    }
+  }
+
+  generateBtn.addEventListener('click', generate);
+  promptEl.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      generate();
+    }
+  });
+
+  // ---------- Export ----------
+  const formatBytes = (bytes) => (bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB');
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = 'gif-status' + (kind ? ' ' + kind : '');
+  }
+
+  function showEdit() {
+    editView.hidden = false;
+    doneView.hidden = true;
+    resultImg.hidden = true;
+    stage.hidden = false;
+    bar.hidden = true;
+    emptyEl.hidden = layers.length > 0;
+    setStatus('', '');
+    dirty = true;
+  }
+
+  async function makeGif() {
+    if (busy || !layers.some((l) => l.visible)) return;
+    busy = true;
+    cancelled = false;
+    const w = Number(sizeEl.value);
+    const h = Math.round((w * H) / W);
+    makeBtn.disabled = true;
+    bar.hidden = false;
+    barFill.style.width = '0%';
+    setStatus(t('gifMaking'), '');
+    try {
+      const made = await core.exportGif({
+        getLayers: () => layers,
+        w,
+        h,
+        frames: Math.round(seconds * fps),
+        fps,
+        onProgress: (p) => { barFill.style.width = Math.round(p * 100) + '%'; },
+        isCancelled: () => cancelled
+      });
+      if (!made) return;
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      resultUrl = URL.createObjectURL(made.blob);
+      resultImg.src = resultUrl;
+      downloadLink.href = resultUrl;
+      editView.hidden = true;
+      doneView.hidden = false;
+      stage.hidden = true;
+      resultImg.hidden = false;
+      emptyEl.hidden = true;
+      bar.hidden = true;
+      const info = t('gifInfo')
+        .replace('{size}', formatBytes(made.blob.size)).replace('{frames}', made.frames).replace('{w}', made.w).replace('{h}', made.h);
+      setStatus(made.blob.size > 8 * 1048576 ? info + '\n' + t('gifLarge') : info, '');
+    } catch (err) {
+      console.error('GIF export failed:', err);
+      showEdit();
+      setStatus(t('gifErr'), 'error');
+    } finally {
+      busy = false;
+      makeBtn.disabled = !layers.some((l) => l.visible);
+    }
+  }
+
+  makeBtn.addEventListener('click', makeGif);
+  backBtn.addEventListener('click', showEdit);
+  durationEl.addEventListener('input', () => {
+    seconds = Number(durationEl.value);
+    durationVal.textContent = t('gifSecondsFmt').replace('{n}', seconds);
+    fillRange(durationEl);
+    resume(true);
+  });
+  fpsEl.addEventListener('change', () => { fps = Number(fpsEl.value); });
+
+  // ---------- Pictures sent over from AI Draw ----------
+  async function importHandoff() {
+    await authReady;
+    const job = await window.AuraHandoff.take();
+    if (!job || !Array.isArray(job.layers)) return;
+    const before = layers.length;
+    for (const item of job.layers.slice(0, MAX_LAYERS)) {
+      if (!item || typeof item.url !== 'string' || !item.url.startsWith('data:image/') || layers.length >= MAX_LAYERS) continue;
+      let img;
+      try { img = await loadImage(item.url); } catch (e) { continue; }
+      const layer = addLayer(String(item.name || '').slice(0, 30) || `${t('layer')} ${nextId}`, canvasFromImage(img));
+      layer.visible = item.visible !== false;
+      layer.opacity = clamp(Number(item.opacity) || 100, 0, 100);
+      selectedId = layer.id;
+    }
+    const added = layers.length - before;
+    if (!added) return;
+    layersChanged();
+    applyLook(added > 1 ? 'parallax' : 'zoom');
+    window.showToast(added === 1 ? t('importedOne') : t('importedMany').replace('{n}', added), 'success');
+  }
+
+  // ---------- Start ----------
+  document.addEventListener('aura-lang-changed', () => {
+    fillMotionOptions();
+    renderLayers();
+    syncInspector();
+    durationVal.textContent = t('gifSecondsFmt').replace('{n}', seconds);
+    genStatus.textContent = '';
+  });
+
+  fillMotionOptions();
+  renderLayers();
+  syncInspector();
+  fillRange(durationEl);
+  importHandoff().catch((err) => console.error('Could not import from AI Draw:', err));
+})();

@@ -349,7 +349,7 @@
     // Only the picture on show keeps its layers decoded in memory.
     history.forEach((h) => { if (h !== item && h.layers) h.layers.forEach((l) => { l.img = null; }); });
     renderLayerChips(item);
-    gifBtn.hidden = !item.layers;   // animating needs separate layers
+    gifBtn.hidden = false;
     renderHistory(animate ? item.id : null);
   }
 
@@ -656,7 +656,7 @@
     button.disabled = true;
     try {
       await window.AuraHandoff.put({ layers, action });
-      window.location.href = 'draw.html';
+      window.location.href = action === 'gif' ? 'gif.html' : 'draw.html';
     } catch (e) {
       button.disabled = false;
       window.showToast(t('aiErrGeneric'), 'error');

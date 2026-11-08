@@ -24,6 +24,7 @@
   <nav class="page-nav">
     <a href="draw.html" class="page-nav-link active"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
     <a href="ai.html" class="page-nav-link"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></a>
+    <a href="gif.html" class="page-nav-link"><span class="material-symbols-outlined">animation</span><span>GIF</span></a>
     <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
   </nav>
   <div class="top-actions">
@@ -157,6 +158,8 @@
       <div class="layers-actions">
         <button id="clearBtn" class="icon-btn" data-i18n-title="clearTitle" title="Clear current layer"><span class="material-symbols-outlined">layers_clear</span></button>
         <button id="clearAllBtn" class="icon-btn danger" data-i18n-title="clearAllTitle" title="Erase all layers"><span class="material-symbols-outlined">delete_sweep</span></button>
+        <button id="addImageBtn" class="icon-btn" type="button" data-i18n-title="addImageTitle" title="Add an image as a layer"><span class="material-symbols-outlined">add_photo_alternate</span></button>
+        <input type="file" id="addImageFile" accept="image/*" multiple hidden>
         <button id="addLayerBtn" class="icon-btn" data-i18n-title="addLayerTitle" title="Add new layer"><span class="material-symbols-outlined">add</span></button>
       </div>
     </div>
@@ -263,6 +266,7 @@
 <script src="js/handoff.js"></script>
 <script src="js/app.js"></script>
 <script src="js/gifenc.js"></script>
+<script src="js/gifcore.js"></script>
 <script src="js/gif.js"></script>
 </body>
 </html>

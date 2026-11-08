@@ -66,7 +66,12 @@
     'motionGlide', 'gifSpeed', 'gifStrength', 'gifDuration', 'gifSecondsFmt', 'gifFps',
     'gifSize', 'gifSizeSmall', 'gifSizeMedium', 'gifSizeLarge', 'gifShuffle', 'gifMake',
     'gifMaking', 'gifDoneTitle', 'gifDownload', 'gifBack', 'gifInfo', 'gifErr',
-    'gifLarge'
+    'gifLarge',
+    'gpSubtitle', 'gpAddImages', 'gpAddHint', 'gpGenerateHeading', 'gpPromptPlaceholder', 'gpGenerate',
+    'gpGenerating', 'gpLooks', 'gpLookZoom', 'gpLookPan', 'gpLookParallax', 'gpLookShake',
+    'gpLookFloat', 'gpEmptyTitle', 'gpEmptyHint', 'gpPlay', 'gpPause', 'rotateLabel',
+    'gpForward', 'gpBackward', 'gpLimit', 'motionZoom', 'motionPan', 'motionShake',
+    'addImageTitle', 'imageAdded'
   ];
 
   const DICT = {
@@ -200,7 +205,21 @@
       gifMaking: 'Making your GIF…', gifDoneTitle: 'Your GIF is ready.',
       gifDownload: 'Download GIF', gifBack: 'Keep editing',
       gifInfo: '{size} · {frames} frames · {w}×{h}', gifErr: "Couldn't make the GIF. Try a smaller size or a shorter length.",
-      gifLarge: "That's a big file. Try the Small size or a shorter length."
+      gifLarge: "That's a big file. Try the Small size or a shorter length.",
+      gpSubtitle: 'Add pictures or generate one with AI, stack them as layers, give them motion, and export a looping GIF.',
+      gpAddImages: 'Add images', gpAddHint: 'Or drop pictures anywhere on the page.',
+      gpGenerateHeading: 'Generate with AI', gpPromptPlaceholder: 'Describe a picture to generate…',
+      gpGenerate: 'Generate', gpGenerating: 'Generating…',
+      gpLooks: 'Looks', gpLookZoom: 'Zoom',
+      gpLookPan: 'Pan', gpLookParallax: 'Parallax',
+      gpLookShake: 'Shake', gpLookFloat: 'Float',
+      gpEmptyTitle: 'Add your first picture', gpEmptyHint: 'Drop images here, choose files, or generate one with AI. Every picture becomes a layer.',
+      gpPlay: 'Play', gpPause: 'Pause',
+      rotateLabel: 'Rotate', gpForward: 'Bring forward',
+      gpBackward: 'Send backward', gpLimit: 'You can have up to {n} layers.',
+      motionZoom: 'Zoom', motionPan: 'Pan',
+      motionShake: 'Shake', addImageTitle: 'Add an image as a layer',
+      imageAdded: 'Picture added as a layer. Drag it with the Move tool.'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -318,7 +337,21 @@
       gifMaking: 'GIF를 만드는 중…', gifDoneTitle: 'GIF가 완성됐어요.',
       gifDownload: 'GIF 다운로드', gifBack: '계속 편집',
       gifInfo: '{size} · {frames}프레임 · {w}×{h}', gifErr: 'GIF를 만들지 못했어요. 크기를 줄이거나 길이를 짧게 해 보세요.',
-      gifLarge: '파일이 커요. 크기를 작게 하거나 길이를 줄여 보세요.'
+      gifLarge: '파일이 커요. 크기를 작게 하거나 길이를 줄여 보세요.',
+      gpSubtitle: '사진을 올리거나 AI로 만든 뒤, 레이어로 쌓고 움직임을 주어 반복 재생되는 GIF로 내보내세요.', gpAddImages: '이미지 추가',
+      gpAddHint: '또는 페이지 아무 곳에나 사진을 끌어다 놓으세요.', gpGenerateHeading: 'AI로 만들기',
+      gpPromptPlaceholder: '만들고 싶은 그림을 설명해 주세요…', gpGenerate: '생성하기',
+      gpGenerating: '생성하는 중…', gpLooks: '효과',
+      gpLookZoom: '줌', gpLookPan: '패닝',
+      gpLookParallax: '시차', gpLookShake: '흔들림',
+      gpLookFloat: '둥둥', gpEmptyTitle: '첫 번째 그림을 추가해 보세요',
+      gpEmptyHint: '이미지를 여기로 끌어다 놓거나 파일을 고르거나 AI로 만들어 보세요. 그림마다 레이어가 하나씩 생겨요.',
+      gpPlay: '재생', gpPause: '일시정지',
+      rotateLabel: '회전', gpForward: '앞으로 가져오기',
+      gpBackward: '뒤로 보내기', gpLimit: '레이어는 최대 {n}개까지 만들 수 있어요.',
+      motionZoom: '줌', motionPan: '패닝',
+      motionShake: '흔들림', addImageTitle: '이미지를 레이어로 추가',
+      imageAdded: '그림을 레이어로 추가했어요. 이동 도구로 끌어서 옮겨 보세요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -436,7 +469,20 @@
       gifMaking: 'GIFを作っています…', gifDoneTitle: 'GIFができました。',
       gifDownload: 'GIFをダウンロード', gifBack: '編集を続ける',
       gifInfo: '{size} · {frames}フレーム · {w}×{h}', gifErr: 'GIFを作成できませんでした。サイズを小さくするか、長さを短くしてみてください。',
-      gifLarge: 'ファイルが大きめです。サイズを「小」にするか、長さを短くしてみてください。'
+      gifLarge: 'ファイルが大きめです。サイズを「小」にするか、長さを短くしてみてください。',
+      gpSubtitle: '写真を追加するかAIで作って、レイヤーとして重ね、動きを付けて、ループ再生するGIFを書き出しましょう。', gpAddImages: '画像を追加',
+      gpAddHint: 'ページのどこにでも画像をドロップできます。', gpGenerateHeading: 'AIで生成',
+      gpPromptPlaceholder: '作りたい絵を説明してください…', gpGenerate: '生成',
+      gpGenerating: '生成しています…', gpLooks: 'エフェクト',
+      gpLookZoom: 'ズーム', gpLookPan: 'パン',
+      gpLookParallax: '視差', gpLookShake: '手ぶれ',
+      gpLookFloat: 'ふわふわ', gpEmptyTitle: '最初の1枚を追加しましょう',
+      gpEmptyHint: '画像をここにドロップするか、ファイルを選ぶか、AIで生成してください。1枚ごとに1つのレイヤーになります。', gpPlay: '再生',
+      gpPause: '一時停止', rotateLabel: '回転',
+      gpForward: '前面へ', gpBackward: '背面へ',
+      gpLimit: 'レイヤーは最大{n}枚までです。', motionZoom: 'ズーム',
+      motionPan: 'パン', motionShake: '手ぶれ',
+      addImageTitle: '画像をレイヤーとして追加', imageAdded: '画像をレイヤーとして追加しました。移動ツールでドラッグして動かせます。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -553,7 +599,20 @@
       gifMaking: '正在生成 GIF…', gifDoneTitle: 'GIF 已生成。',
       gifDownload: '下载 GIF', gifBack: '继续编辑',
       gifInfo: '{size} · {frames} 帧 · {w}×{h}', gifErr: '无法生成 GIF。请尝试减小尺寸或缩短时长。',
-      gifLarge: '文件较大。请尝试选择“小”尺寸或缩短时长。'
+      gifLarge: '文件较大。请尝试选择“小”尺寸或缩短时长。',
+      gpSubtitle: '添加图片或用 AI 生成，把它们叠成图层，加上动作，导出循环播放的 GIF。', gpAddImages: '添加图片',
+      gpAddHint: '也可以把图片拖到页面任意位置。', gpGenerateHeading: '用 AI 生成',
+      gpPromptPlaceholder: '描述你想生成的画面…', gpGenerate: '生成',
+      gpGenerating: '生成中…', gpLooks: '效果',
+      gpLookZoom: '缩放', gpLookPan: '平移',
+      gpLookParallax: '视差', gpLookShake: '抖动',
+      gpLookFloat: '漂浮', gpEmptyTitle: '添加你的第一张图片',
+      gpEmptyHint: '把图片拖到这里、选择文件，或用 AI 生成。每张图片都会成为一个图层。', gpPlay: '播放',
+      gpPause: '暂停', rotateLabel: '旋转',
+      gpForward: '上移一层', gpBackward: '下移一层',
+      gpLimit: '最多只能有 {n} 个图层。', motionZoom: '缩放',
+      motionPan: '平移', motionShake: '抖动',
+      addImageTitle: '将图片添加为图层', imageAdded: '图片已添加为图层。用移动工具拖动它。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -674,7 +733,21 @@
       gifMaking: 'Creando tu GIF…', gifDoneTitle: 'Tu GIF está listo.',
       gifDownload: 'Descargar GIF', gifBack: 'Seguir editando',
       gifInfo: '{size} · {frames} fotogramas · {w}×{h}', gifErr: 'No se pudo crear el GIF. Prueba con un tamaño menor o una duración más corta.',
-      gifLarge: 'El archivo es grande. Prueba con el tamaño pequeño o una duración más corta.'
+      gifLarge: 'El archivo es grande. Prueba con el tamaño pequeño o una duración más corta.',
+      gpSubtitle: 'Añade imágenes o genera una con IA, apílalas como capas, dales movimiento y exporta un GIF en bucle.',
+      gpAddImages: 'Añadir imágenes', gpAddHint: 'O suelta imágenes en cualquier parte de la página.',
+      gpGenerateHeading: 'Generar con IA', gpPromptPlaceholder: 'Describe la imagen que quieres generar…',
+      gpGenerate: 'Generar', gpGenerating: 'Generando…',
+      gpLooks: 'Efectos', gpLookZoom: 'Zoom',
+      gpLookPan: 'Paneo', gpLookParallax: 'Paralaje',
+      gpLookShake: 'Temblor', gpLookFloat: 'Flotar',
+      gpEmptyTitle: 'Añade tu primera imagen', gpEmptyHint: 'Suelta imágenes aquí, elige archivos o genera una con IA. Cada imagen se convierte en una capa.',
+      gpPlay: 'Reproducir', gpPause: 'Pausa',
+      rotateLabel: 'Girar', gpForward: 'Traer adelante',
+      gpBackward: 'Enviar atrás', gpLimit: 'Puedes tener hasta {n} capas.',
+      motionZoom: 'Zoom', motionPan: 'Paneo',
+      motionShake: 'Temblor', addImageTitle: 'Añadir una imagen como capa',
+      imageAdded: 'Imagen añadida como capa. Arrástrala con la herramienta Mover.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -796,7 +869,21 @@
       gifMaking: 'Création de votre GIF…', gifDoneTitle: 'Votre GIF est prêt.',
       gifDownload: 'Télécharger le GIF', gifBack: 'Continuer à modifier',
       gifInfo: '{size} · {frames} images · {w}×{h}', gifErr: 'Impossible de créer le GIF. Essayez une taille plus petite ou une durée plus courte.',
-      gifLarge: 'Le fichier est volumineux. Essayez la petite taille ou une durée plus courte.'
+      gifLarge: 'Le fichier est volumineux. Essayez la petite taille ou une durée plus courte.',
+      gpSubtitle: 'Ajoutez des images ou générez-en une avec l’IA, empilez-les en calques, donnez-leur du mouvement et exportez un GIF en boucle.',
+      gpAddImages: 'Ajouter des images', gpAddHint: 'Ou déposez des images n’importe où sur la page.',
+      gpGenerateHeading: 'Générer avec l’IA', gpPromptPlaceholder: 'Décrivez l’image à générer…',
+      gpGenerate: 'Générer', gpGenerating: 'Génération…',
+      gpLooks: 'Effets', gpLookZoom: 'Zoom',
+      gpLookPan: 'Panoramique', gpLookParallax: 'Parallaxe',
+      gpLookShake: 'Secousses', gpLookFloat: 'Flottement',
+      gpEmptyTitle: 'Ajoutez votre première image', gpEmptyHint: 'Déposez des images ici, choisissez des fichiers ou générez-en une avec l’IA. Chaque image devient un calque.',
+      gpPlay: 'Lecture', gpPause: 'Pause',
+      rotateLabel: 'Rotation', gpForward: 'Avancer',
+      gpBackward: 'Reculer', gpLimit: 'Vous pouvez avoir jusqu’à {n} calques.',
+      motionZoom: 'Zoom', motionPan: 'Panoramique',
+      motionShake: 'Secousses', addImageTitle: 'Ajouter une image comme calque',
+      imageAdded: 'Image ajoutée comme calque. Déplacez-la avec l’outil Déplacer.'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -918,7 +1005,21 @@
       gifMaking: 'Dein GIF wird erstellt…', gifDoneTitle: 'Dein GIF ist fertig.',
       gifDownload: 'GIF herunterladen', gifBack: 'Weiter bearbeiten',
       gifInfo: '{size} · {frames} Bilder · {w}×{h}', gifErr: 'Das GIF konnte nicht erstellt werden. Versuche eine kleinere Größe oder eine kürzere Länge.',
-      gifLarge: 'Die Datei ist groß. Versuche die Größe „Klein“ oder eine kürzere Länge.'
+      gifLarge: 'Die Datei ist groß. Versuche die Größe „Klein“ oder eine kürzere Länge.',
+      gpSubtitle: 'Füge Bilder hinzu oder erzeuge eines mit KI, stapele sie als Ebenen, gib ihnen Bewegung und exportiere ein GIF als Endlosschleife.',
+      gpAddImages: 'Bilder hinzufügen', gpAddHint: 'Oder zieh Bilder irgendwo auf die Seite.',
+      gpGenerateHeading: 'Mit KI erzeugen', gpPromptPlaceholder: 'Beschreibe das Bild, das erzeugt werden soll…',
+      gpGenerate: 'Erzeugen', gpGenerating: 'Wird erzeugt…',
+      gpLooks: 'Effekte', gpLookZoom: 'Zoom',
+      gpLookPan: 'Schwenk', gpLookParallax: 'Parallaxe',
+      gpLookShake: 'Wackeln', gpLookFloat: 'Schweben',
+      gpEmptyTitle: 'Füge dein erstes Bild hinzu', gpEmptyHint: 'Zieh Bilder hierher, wähle Dateien oder erzeuge eines mit KI. Jedes Bild wird zu einer Ebene.',
+      gpPlay: 'Abspielen', gpPause: 'Pause',
+      rotateLabel: 'Drehen', gpForward: 'Nach vorne',
+      gpBackward: 'Nach hinten', gpLimit: 'Du kannst bis zu {n} Ebenen haben.',
+      motionZoom: 'Zoom', motionPan: 'Schwenk',
+      motionShake: 'Wackeln', addImageTitle: 'Bild als Ebene hinzufügen',
+      imageAdded: 'Bild als Ebene hinzugefügt. Zieh es mit dem Verschieben-Werkzeug.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1038,7 +1139,21 @@
       gifMaking: 'Sto creando la tua GIF…', gifDoneTitle: 'La tua GIF è pronta.',
       gifDownload: 'Scarica GIF', gifBack: 'Continua a modificare',
       gifInfo: '{size} · {frames} fotogrammi · {w}×{h}', gifErr: 'Impossibile creare la GIF. Prova con una dimensione più piccola o una durata più breve.',
-      gifLarge: 'Il file è grande. Prova con la dimensione piccola o una durata più breve.'
+      gifLarge: 'Il file è grande. Prova con la dimensione piccola o una durata più breve.',
+      gpSubtitle: 'Aggiungi immagini o generane una con l’IA, impilale come livelli, dai loro movimento ed esporta una GIF in loop.',
+      gpAddImages: 'Aggiungi immagini', gpAddHint: 'Oppure trascina le immagini in un punto qualsiasi della pagina.',
+      gpGenerateHeading: 'Genera con l’IA', gpPromptPlaceholder: 'Descrivi l’immagine da generare…',
+      gpGenerate: 'Genera', gpGenerating: 'Generazione…',
+      gpLooks: 'Effetti', gpLookZoom: 'Zoom',
+      gpLookPan: 'Panoramica', gpLookParallax: 'Parallasse',
+      gpLookShake: 'Tremolio', gpLookFloat: 'Fluttua',
+      gpEmptyTitle: 'Aggiungi la tua prima immagine', gpEmptyHint: 'Trascina qui le immagini, scegli dei file o generane una con l’IA. Ogni immagine diventa un livello.',
+      gpPlay: 'Riproduci', gpPause: 'Pausa',
+      rotateLabel: 'Ruota', gpForward: 'Porta avanti',
+      gpBackward: 'Porta indietro', gpLimit: 'Puoi avere fino a {n} livelli.',
+      motionZoom: 'Zoom', motionPan: 'Panoramica',
+      motionShake: 'Tremolio', addImageTitle: 'Aggiungi un’immagine come livello',
+      imageAdded: 'Immagine aggiunta come livello. Trascinala con lo strumento Sposta.'
     }
   };
 

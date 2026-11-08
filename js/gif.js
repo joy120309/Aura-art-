@@ -1,13 +1,14 @@
-// "Make a GIF": give each layer a looping motion, watch it live, export a GIF.
+// "Make a GIF" panel inside the studio: give each layer a looping motion, watch
+// it live, export a GIF. The motions and the export live in gifcore.js.
 (() => {
   const studio = window.AuraStudio;
-  if (!studio || !window.GifEnc) return;
+  const core = window.GifCore;
+  if (!studio || !core || !window.GifEnc) return;
   const t = window.AuraI18n.t;
   const $ = (id) => document.getElementById(id);
-  const { WIDTH, HEIGHT } = studio;
+  const { W, H, MOTIONS, NO_STRENGTH, STILL, POOL, IDENTITY } = core;
 
   const modal = $('gifModal');
-  const stage = $('gifStage');
   const preview = $('gifPreview');
   const result = $('gifResult');
   const list = $('gifLayerList');
@@ -26,14 +27,8 @@
   const doneView = $('gifDone');
   const previewCtx = preview.getContext('2d');
 
-  const MOTIONS = ['none', 'float', 'sway', 'bounce', 'pulse', 'wiggle', 'spin', 'fade', 'drift', 'glide'];
-  const NO_STRENGTH = new Set(['none', 'spin', 'glide']);   // these have nothing to dial
-  const STILL = { motion: 'none', speed: 1, strength: 40 };
-  const AMP = 60;            // canvas pixels a layer travels at full strength
-  const MAX_FRAMES = 120;
-
   const settings = new Map();   // layer id -> { motion, speed, strength }
-  const pivots = new Map();     // layer id -> the middle of what the layer shows
+  const pivots = new Map();     // layer id -> { x, y, box }
   let seconds = 3;
   let fps = 15;
   let busy = false;
@@ -42,100 +37,32 @@
   let startedAt = 0;
   let resultUrl = null;
 
-  // ---------- Motion: everything is periodic in `time` (0..1), so it loops seamlessly ----------
-  function motionAt(cfg, time) {
-    const a = cfg.strength / 100;
-    const theta = Math.PI * 2 * cfg.speed * time;
-    const m = { dx: 0, dy: 0, rot: 0, scale: 1, alpha: 1, wrap: false };
-    switch (cfg.motion) {
-      case 'float': m.dy = -Math.sin(theta) * AMP * a; break;
-      case 'sway': m.dx = Math.sin(theta) * AMP * a; break;
-      case 'bounce': m.dy = -Math.abs(Math.sin(theta / 2)) * AMP * 1.6 * a; break;
-      case 'pulse': m.scale = 1 + Math.sin(theta) * 0.25 * a; break;
-      case 'wiggle': m.rot = Math.sin(theta) * 0.26 * a; break;
-      case 'spin': m.rot = theta; break;
-      case 'fade': m.alpha = 1 - a * 0.5 * (1 - Math.cos(theta)); break;
-      case 'drift': m.dx = Math.sin(theta) * AMP * a; m.dy = Math.cos(theta) * AMP * 0.6 * a; break;
-      case 'glide': m.dx = ((cfg.speed * time) % 1) * WIDTH; m.wrap = true; break;
-      default: break;
-    }
-    return m;
+  function visibleLayers() {
+    return studio.getLayers().filter((layer) => layer.visible);
   }
 
-  function drawFrame(ctx, w, h, time) {
-    const k = w / WIDTH;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.imageSmoothingQuality = 'high';
-    for (const layer of studio.getLayers()) {
-      if (!layer.visible) continue;
-      const m = motionAt(settings.get(layer.id) || STILL, time);
-      const p = pivots.get(layer.id) || { x: WIDTH / 2, y: HEIGHT / 2 };
-      ctx.globalAlpha = (layer.opacity / 100) * m.alpha;
-      const paint = (extraX) => {
-        ctx.setTransform(k, 0, 0, k, 0, 0);
-        ctx.translate(p.x + m.dx + extraX, p.y + m.dy);
-        ctx.rotate(m.rot);
-        ctx.scale(m.scale, m.scale);
-        ctx.translate(-p.x, -p.y);
-        ctx.drawImage(layer.canvas, 0, 0);
-      };
-      paint(0);
-      if (m.wrap) paint(-WIDTH);
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-  }
-
-  // What a layer actually shows: its middle (so it spins and pulses around itself)
-  // and the box around it (for the thumbnail).
-  function contentBox(canvas) {
-    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-    let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
-    for (let y = 0, i = 3; y < canvas.height; y++) {
-      for (let x = 0; x < canvas.width; x++, i += 4) {
-        if (data[i] > 8) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-    if (maxX < 0) return { x: WIDTH / 2, y: HEIGHT / 2, box: { x: 0, y: 0, w: WIDTH, h: HEIGHT } };
-    return {
-      x: (minX + maxX + 1) / 2,
-      y: (minY + maxY + 1) / 2,
-      box: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }
-    };
+  // The layers as the shared engine wants them.
+  function describe() {
+    return visibleLayers().map((layer) => ({
+      canvas: layer.canvas,
+      visible: true,
+      opacity: layer.opacity,
+      cfg: settings.get(layer.id) || STILL,
+      pivot: pivots.get(layer.id),
+      base: IDENTITY
+    }));
   }
 
   // ---------- Starting motions ----------
-  const POOL = [
-    { motion: 'float', speed: 1, strength: 35 },
-    { motion: 'sway', speed: 1, strength: 35 },
-    { motion: 'bounce', speed: 1, strength: 35 },
-    { motion: 'pulse', speed: 1, strength: 30 },
-    { motion: 'wiggle', speed: 1, strength: 40 },
-    { motion: 'drift', speed: 1, strength: 30 }
-  ];
-
   // A layer that covers the whole canvas (a background) stays put: moving it would
   // slide white edges into view. Every other layer gets a gentle motion of its own.
   function coversCanvas(layer) {
-    const box = (pivots.get(layer.id) || {}).box;
-    return !!box && box.w * box.h >= 0.85 * WIDTH * HEIGHT;
+    return core.covers({ pivot: pivots.get(layer.id), base: IDENTITY });
   }
 
   function randomMotion() {
     const pick = POOL[Math.floor(Math.random() * POOL.length)];
     return { motion: pick.motion, speed: Math.random() < 0.4 ? 2 : 1, strength: 25 + Math.round(Math.random() * 35) };
-  }
-
-  function visibleLayers() {
-    return studio.getLayers().filter((layer) => layer.visible);
   }
 
   function ensureSettings(shuffle) {
@@ -153,7 +80,7 @@
     // Nothing but full-canvas layers (say, a drawing made straight on the background):
     // let the top one drift a little so there is something to see.
     if (!moving && shown.length && !shown.some((layer) => settings.get(layer.id).motion !== 'none')) {
-      settings.set(shown[shown.length - 1].id, { motion: 'float', speed: 1, strength: 20 });
+      settings.set(shown[shown.length - 1].id, { motion: 'zoom', speed: 1, strength: 30 });
     }
   }
 
@@ -177,11 +104,13 @@
       thumb.className = 'gif-thumb';
       thumb.width = 108;
       thumb.height = 72;
-      const box = (pivots.get(layer.id) || {}).box || { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+      const box = (pivots.get(layer.id) || {}).box || { x: 0, y: 0, w: W, h: H };
       const fit = Math.min(thumb.width / box.w, thumb.height / box.h);
       const tctx = thumb.getContext('2d');
       tctx.imageSmoothingQuality = 'high';
-      tctx.drawImage(layer.canvas, box.x, box.y, box.w, box.h,
+      const sx = layer.canvas.width / W;
+      const sy = layer.canvas.height / H;
+      tctx.drawImage(layer.canvas, box.x * sx, box.y * sy, box.w * sx, box.h * sy,
         (thumb.width - box.w * fit) / 2, (thumb.height - box.h * fit) / 2, box.w * fit, box.h * fit);
 
       const main = document.createElement('div');
@@ -248,7 +177,7 @@
   // ---------- Live preview ----------
   function loop(now) {
     const time = (((now - startedAt) / 1000) / seconds) % 1;
-    drawFrame(previewCtx, preview.width, preview.height, time);
+    core.drawFrame(previewCtx, preview.width, preview.height, describe(), time);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -264,15 +193,12 @@
   }
 
   // ---------- Export ----------
-  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
   async function makeGif() {
     if (busy) return;
     busy = true;
     cancelled = false;
     const w = Number(sizeEl.value);
-    const h = Math.round((w * HEIGHT) / WIDTH);
-    const frames = Math.min(MAX_FRAMES, Math.max(2, Math.round(seconds * fps)));
+    const h = Math.round((w * H) / W);
     makeBtn.disabled = true;
     shuffleBtn.disabled = true;
     bar.hidden = false;
@@ -281,37 +207,19 @@
     stopPreview();
 
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-      // Pass one: sample a few frames to pick the 255 colors this animation really uses.
-      const hist = new Uint32Array(32768);
-      const samples = Math.min(frames, 8);
-      for (let s = 0; s < samples; s++) {
-        drawFrame(ctx, w, h, Math.floor((s * frames) / samples) / frames);
-        window.GifEnc.addToHistogram(hist, ctx.getImageData(0, 0, w, h).data, 2);
-      }
-      const palette = window.GifEnc.buildPalette(hist);
-      const quantizer = new window.GifEnc.Quantizer(palette);
-      const writer = new window.GifEnc.GifWriter(w, h, palette, 100 / fps);
-
-      // Pass two: draw, quantize and write every frame.
-      let previous = null;
-      for (let i = 0; i < frames; i++) {
-        if (cancelled) return;
-        drawFrame(ctx, w, h, i / frames);
-        const indices = quantizer.map(ctx.getImageData(0, 0, w, h).data, w, h, true);
-        writer.addFrame(indices, previous);
-        previous = indices;
-        barFill.style.width = Math.round(((i + 1) / frames) * 100) + '%';
-        if (i % 3 === 2) await tick();   // let the page breathe (and the bar move)
-      }
-      const blob = writer.finish();
+      const made = await core.exportGif({
+        getLayers: describe,
+        w,
+        h,
+        frames: Math.round(seconds * fps),
+        fps,
+        onProgress: (p) => { barFill.style.width = Math.round(p * 100) + '%'; },
+        isCancelled: () => cancelled
+      });
+      if (!made) return;
 
       if (resultUrl) URL.revokeObjectURL(resultUrl);
-      resultUrl = URL.createObjectURL(blob);
+      resultUrl = URL.createObjectURL(made.blob);
       result.src = resultUrl;
       downloadLink.href = resultUrl;
       editView.hidden = true;
@@ -320,8 +228,8 @@
       result.hidden = false;
       bar.hidden = true;
       const info = t('gifInfo')
-        .replace('{size}', formatBytes(blob.size)).replace('{frames}', frames).replace('{w}', w).replace('{h}', h);
-      setStatus(blob.size > 8 * 1048576 ? info + '\n' + t('gifLarge') : info, '');
+        .replace('{size}', formatBytes(made.blob.size)).replace('{frames}', made.frames).replace('{w}', made.w).replace('{h}', made.h);
+      setStatus(made.blob.size > 8 * 1048576 ? info + '\n' + t('gifLarge') : info, '');
     } catch (err) {
       console.error('GIF export failed:', err);
       showEdit();
@@ -337,7 +245,7 @@
   // ---------- Open / close ----------
   function open() {
     if (busy) return;
-    visibleLayers().forEach((layer) => pivots.set(layer.id, contentBox(layer.canvas)));
+    visibleLayers().forEach((layer) => pivots.set(layer.id, core.contentBox(layer.canvas)));
     ensureSettings(false);
     renderList();
     durationEl.value = String(seconds);

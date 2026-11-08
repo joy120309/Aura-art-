@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Aura - GIF</title>
+<meta name="description" content="Project Aura GIF maker: add pictures or generate one with AI, stack them as layers, give them motion and export a looping GIF.">
+<meta name="theme-color" content="#131418">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/ai.css">
+<link rel="stylesheet" href="css/gif.css">
+<link rel="stylesheet" href="css/gifpage.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 4.3 3.7 7.4 8 8-4.3.6-7.4 3.7-8 8-.6-4.3-3.7-7.4-8-8 4.3-.6 7.4-3.7 8-8z"/></svg></span>
+    <span class="brand-text">Project Aura</span>
+  </a>
+  <nav class="page-nav">
+    <a href="draw.html" class="page-nav-link"><span class="material-symbols-outlined">edit</span><span data-i18n="navDraw">Draw</span></a>
+    <a href="ai.html" class="page-nav-link"><span class="material-symbols-outlined">auto_awesome</span><span data-i18n="aiSectionTitle">AI Draw</span></a>
+    <a href="gif.html" class="page-nav-link active"><span class="material-symbols-outlined">animation</span><span>GIF</span></a>
+    <a href="gallery.html" class="page-nav-link"><span class="material-symbols-outlined">photo_library</span><span data-i18n="navGallery">Gallery</span></a>
+  </nav>
+  <div class="top-actions">
+    <div class="lang-picker">
+      <span class="material-symbols-outlined lang-picker-icon">language</span>
+      <select class="lang-select" id="langSelect"></select>
+    </div>
+    <div class="user-menu" id="userMenu">
+      <button id="userBtn" class="user-btn" type="button" aria-haspopup="true" aria-expanded="false"><span id="userAvatar" class="user-avatar"></span></button>
+      <div class="user-popover">
+        <div class="user-popover-head">
+          <div class="user-popover-label" data-i18n="signedInAs">Signed in as</div>
+          <div id="userEmail" class="user-email"></div>
+        </div>
+        <button id="logoutBtn" class="menu-item" type="button"><span class="material-symbols-outlined">logout</span><span data-i18n="logout">Log out</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="page-body">
+  <main class="gp-main">
+    <div class="gp-hero">
+      <h1><span class="ai-grad">GIF</span></h1>
+      <p data-i18n="gpSubtitle">Add pictures or generate one with AI, stack them as layers, give them motion, and export a looping GIF.</p>
+    </div>
+
+    <div class="gp-layout">
+      <section class="gp-stage-col">
+        <div class="gp-frame" id="gpFrame">
+          <canvas id="gpStage" width="900" height="600"></canvas>
+          <img id="gpResult" alt="" hidden>
+          <button class="gp-empty" id="gpEmpty" type="button">
+            <span class="material-symbols-outlined icon-fill">animation</span>
+            <strong data-i18n="gpEmptyTitle">Add your first picture</strong>
+            <span data-i18n="gpEmptyHint">Drop images here, choose files, or generate one with AI. Every picture becomes a layer.</span>
+          </button>
+        </div>
+        <div class="gp-toolbar">
+          <button id="gpPlayBtn" type="button"><span class="material-symbols-outlined" id="gpPlayIcon">pause</span><span id="gpPlayLabel" data-i18n="gpPause">Pause</span></button>
+        </div>
+      </section>
+
+      <aside class="gp-panel">
+        <section class="gp-section">
+          <button id="gpAddBtn" type="button" class="ai-ref-pick gp-add"><span class="material-symbols-outlined">add_photo_alternate</span><span data-i18n="gpAddImages">Add images</span></button>
+          <p class="ai-hint" data-i18n="gpAddHint">Or drop pictures anywhere on the page.</p>
+          <input type="file" id="gpFile" accept="image/*" multiple hidden>
+
+          <h2 class="gp-heading" data-i18n="gpGenerateHeading">Generate with AI</h2>
+          <textarea id="gpPrompt" class="ai-textarea gp-prompt" rows="2" maxlength="700" data-i18n-placeholder="gpPromptPlaceholder" placeholder="Describe a picture to generate…"></textarea>
+          <label class="gp-switch-row" for="gpLayered">
+            <span class="gp-switch-copy" data-i18n="aiLayersLabel">Split into layers</span>
+            <span class="switch"><input type="checkbox" id="gpLayered"><span class="switch-track"></span></span>
+          </label>
+          <button id="gpGenerateBtn" class="primary ai-btn" type="button"><span id="gpGenerateIcon" class="material-symbols-outlined icon-fill">auto_awesome</span><span id="gpGenerateLabel" data-i18n="gpGenerate">Generate</span></button>
+          <p id="gpGenStatus" class="ai-status" role="status"></p>
+        </section>
+
+        <section class="gp-section">
+          <h2 class="gp-heading" data-i18n="gpLooks">Looks</h2>
+          <div class="gp-looks" id="gpLooks">
+            <button type="button" class="gp-look" data-look="zoom"><span class="material-symbols-outlined">zoom_in</span><span data-i18n="gpLookZoom">Zoom</span></button>
+            <button type="button" class="gp-look" data-look="pan"><span class="material-symbols-outlined">swap_horiz</span><span data-i18n="gpLookPan">Pan</span></button>
+            <button type="button" class="gp-look" data-look="parallax"><span class="material-symbols-outlined">layers</span><span data-i18n="gpLookParallax">Parallax</span></button>
+            <button type="button" class="gp-look" data-look="shake"><span class="material-symbols-outlined">vibration</span><span data-i18n="gpLookShake">Shake</span></button>
+            <button type="button" class="gp-look" data-look="float"><span class="material-symbols-outlined">air</span><span data-i18n="gpLookFloat">Float</span></button>
+            <button type="button" class="gp-look" data-look="surprise"><span class="material-symbols-outlined">shuffle</span><span data-i18n="gifShuffle">Surprise me</span></button>
+          </div>
+        </section>
+
+        <section class="gp-section">
+          <h2 class="gp-heading" data-i18n="layersTitle">Layers</h2>
+          <ul id="gpLayers" class="gp-layers"></ul>
+          <div id="gpInspector" class="gp-inspector" hidden>
+            <label class="field-label" for="gpScale"><span data-i18n="scaleLabel">Scale</span><span class="field-value" id="gpScaleVal">100%</span></label>
+            <input type="range" id="gpScale" min="10" max="300" value="100">
+            <label class="field-label" for="gpRotate"><span data-i18n="rotateLabel">Rotate</span><span class="field-value" id="gpRotateVal">0°</span></label>
+            <input type="range" id="gpRotate" min="-180" max="180" value="0">
+            <label class="field-label" for="gpOpacity"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="gpOpacityVal">100%</span></label>
+            <input type="range" id="gpOpacity" min="0" max="100" value="100">
+            <label class="field-label" for="gpMotion" data-i18n="gifLayersHeading">Motion for each layer</label>
+            <div class="gp-motion-row">
+              <select id="gpMotion"></select>
+              <select id="gpSpeed" data-i18n-title="gifSpeed" title="Speed"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select>
+            </div>
+            <input type="range" id="gpStrength" min="5" max="100" value="40" data-i18n-title="gifStrength" title="Strength">
+          </div>
+        </section>
+
+        <section class="gp-section">
+          <div id="gpEdit">
+            <div class="gif-settings gp-settings">
+              <div class="wide">
+                <label class="field-label" for="gpDuration"><span data-i18n="gifDuration">Length</span><span class="field-value" id="gpDurationVal">3 s</span></label>
+                <input type="range" id="gpDuration" min="1" max="6" step="1" value="3">
+              </div>
+              <div>
+                <label class="field-label" for="gpFps" data-i18n="gifFps">Frame rate</label>
+                <select id="gpFps"><option value="10">10 fps</option><option value="15" selected>15 fps</option><option value="20">20 fps</option></select>
+              </div>
+              <div>
+                <label class="field-label" for="gpSize" data-i18n="gifSize">Size</label>
+                <select id="gpSize">
+                  <option value="450" data-i18n="gifSizeSmall">Small (450 px)</option>
+                  <option value="600" data-i18n="gifSizeMedium" selected>Medium (600 px)</option>
+                  <option value="900" data-i18n="gifSizeLarge">Large (900 px)</option>
+                </select>
+              </div>
+            </div>
+            <button id="gpMakeBtn" type="button" class="primary ai-btn" disabled><span class="material-symbols-outlined icon-fill">animation</span><span data-i18n="gifMake">Make GIF</span></button>
+          </div>
+          <div id="gpDone" hidden>
+            <p class="gif-done-title" data-i18n="gifDoneTitle">Your GIF is ready.</p>
+            <div class="gif-done-actions">
+              <a id="gpDownload" class="gif-dl" download="project-aura.gif" href="#"><span class="material-symbols-outlined">download</span><span data-i18n="gifDownload">Download GIF</span></a>
+              <button id="gpBackBtn" type="button" data-i18n="gifBack">Keep editing</button>
+            </div>
+          </div>
+          <div id="gpBar" class="gif-bar" hidden><i></i></div>
+          <p id="gpStatus" class="gif-status" role="status"></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/toast.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/handoff.js"></script>
+<script src="js/gifenc.js"></script>
+<script src="js/gifcore.js"></script>
+<script src="js/gifpage.js"></script>
+</body>
+</html>

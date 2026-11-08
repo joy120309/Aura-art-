@@ -192,6 +192,61 @@
     scheduleAutoSave();
   });
 
+  // ---- Add pictures as layers (button, drag-and-drop) ----
+  const addImageFile = document.getElementById('addImageFile');
+
+  // True while the canvas is just the untouched white sheet.
+  function isBlankBase() {
+    if (layers.length !== 1) return false;
+    const { data } = layers[0].ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250 || data[i + 3] < 250) return false;
+    }
+    return true;
+  }
+
+  async function addImageLayers(fileList) {
+    const files = Array.from(fileList).filter((f) => /^image\//.test(f.type)).slice(0, 8);
+    let added = 0;
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImg(url);
+        // The first picture on a blank canvas fills it; later ones land smaller, so
+        // the layers underneath stay visible and the picture can be moved and resized.
+        const room = isBlankBase() ? 1 : 0.7;
+        const layer = createLayer((file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || undefined);
+        const fit = Math.min((WIDTH * room) / img.naturalWidth, (HEIGHT * room) / img.naturalHeight);
+        const w = img.naturalWidth * fit;
+        const h = img.naturalHeight * fit;
+        layer.ctx.imageSmoothingQuality = 'high';
+        layer.ctx.drawImage(img, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
+        added++;
+      } catch (err) { /* not a picture the browser can read: skipped */ } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    if (!added) return;
+    renderLayersList();
+    scheduleAutoSave();
+    selectTool('move');
+    openFlyout('brush');
+    window.showToast(t('imageAdded'), 'success');
+  }
+
+  document.getElementById('addImageBtn').addEventListener('click', () => addImageFile.click());
+  addImageFile.addEventListener('change', () => {
+    addImageLayers(addImageFile.files);
+    addImageFile.value = '';
+  });
+  const dragHasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  document.addEventListener('dragover', (e) => { if (dragHasFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    addImageLayers(e.dataTransfer.files);
+  });
+
   // ---- Undo / Redo ----
   function snapshotOf(layer) {
     return { layerId: layer.id, imageData: layer.ctx.getImageData(0, 0, WIDTH, HEIGHT) };
@@ -1106,15 +1161,6 @@
     renderLayersList();
     scheduleAutoSave();
     window.showToast(added === 1 ? t('importedOne') : t('importedMany').replace('{n}', added), 'success');
-    if (job.action === 'gif') {
-      // "Make a GIF" on the AI Draw page: open the GIF panel as soon as it has loaded.
-      let tries = 0;
-      const openGif = () => {
-        if (window.AuraGif) window.AuraGif.open();
-        else if (tries++ < 20) setTimeout(openGif, 150);
-      };
-      openGif();
-    }
   }
 
   // js/gif.js reads the layers through this instead of owning them.

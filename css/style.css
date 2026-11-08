@@ -731,6 +731,7 @@ button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightn
 }
 .layers-actions .icon-btn .material-symbols-outlined { font-size: 18px; }
 #addLayerBtn { background: var(--fill); color: var(--text); margin-left: 4px; }
+#addImageBtn { color: var(--text); }
 #addLayerBtn:hover { background: var(--fill-hover); }
 
 #layersList {
