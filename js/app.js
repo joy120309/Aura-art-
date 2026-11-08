@@ -574,7 +574,7 @@
   // ---- Tools & flyout panels (icon rail, sketch.io-style) ----
   const toolsPanel = document.querySelector('.tools-panel');
   const toolButtons = document.querySelectorAll('.tool-btn');
-  const railButtons = document.querySelectorAll('.rail-btn');
+  const railButtons = document.querySelectorAll('.rail-btn[data-panel]');
   const flyouts = document.querySelectorAll('.flyout');
 
   // Each tool shows only the options it actually uses, under its own name.
@@ -1106,7 +1106,19 @@
     renderLayersList();
     scheduleAutoSave();
     window.showToast(added === 1 ? t('importedOne') : t('importedMany').replace('{n}', added), 'success');
+    if (job.action === 'gif') {
+      // "Make a GIF" on the AI Draw page: open the GIF panel as soon as it has loaded.
+      let tries = 0;
+      const openGif = () => {
+        if (window.AuraGif) window.AuraGif.open();
+        else if (tries++ < 20) setTimeout(openGif, 150);
+      };
+      openGif();
+    }
   }
+
+  // js/gif.js reads the layers through this instead of owning them.
+  window.AuraStudio = { WIDTH, HEIGHT, getLayers: () => layers };
 
   let canvasInitialized = false;
   firebase.auth().onAuthStateChanged(async (user) => {

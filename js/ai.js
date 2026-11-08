@@ -33,6 +33,7 @@
   const layerBar = $('aiLayerBar');
   const layerChips = $('aiLayerChips');
   const studioBtn = $('aiStudioBtn');
+  const gifBtn = $('aiGifBtn');
 
   const HISTORY_KEY = 'aura-ai-history';
   const PREFS_KEY = 'aura-ai-prefs';
@@ -348,6 +349,7 @@
     // Only the picture on show keeps its layers decoded in memory.
     history.forEach((h) => { if (h !== item && h.layers) h.layers.forEach((l) => { l.img = null; }); });
     renderLayerChips(item);
+    gifBtn.hidden = !item.layers;   // animating needs separate layers
     renderHistory(animate ? item.id : null);
   }
 
@@ -643,22 +645,25 @@
     }
   });
 
-  // Carry the picture (as layers, when it has them) over to the studio.
-  studioBtn.addEventListener('click', async () => {
+  // Carry the picture (as layers, when it has them) over to the studio; with
+  // `action: 'gif'` the studio opens its GIF panel straight away.
+  async function sendToStudio(button, action) {
     const item = current;
     if (!item) return;
     const layers = item.layers
       ? item.layers.map((l) => ({ name: l.name, url: l.url, visible: l.visible, opacity: 100 }))
       : [{ name: t('aiResultLayer'), url: item.url, visible: true, opacity: 100 }];
-    studioBtn.disabled = true;
+    button.disabled = true;
     try {
-      await window.AuraHandoff.put({ layers });
+      await window.AuraHandoff.put({ layers, action });
       window.location.href = 'draw.html';
     } catch (e) {
-      studioBtn.disabled = false;
+      button.disabled = false;
       window.showToast(t('aiErrGeneric'), 'error');
     }
-  });
+  }
+  studioBtn.addEventListener('click', () => sendToStudio(studioBtn));
+  gifBtn.addEventListener('click', () => sendToStudio(gifBtn, 'gif'));
 
   async function postImage(url) {
     const img = await loadImage(url);

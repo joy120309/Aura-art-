@@ -750,11 +750,12 @@ def _ratio_for_box(box):
 def _layer_jobs(plan, theme):
     """(kind, prompt, ratio, transparent) for the background and each element."""
     style = " ".join(part for part in (_sentence(plan["style"]), f"Style: {THEME_LABELS[theme]}." if theme in THEME_LABELS else "") if part)
-    labels = ", ".join(e["label"] for e in plan["elements"])
+    # The elements are deliberately not named here: even "do not draw a fox" tends
+    # to put a fox in the picture.
     jobs = [(
         "background",
-        f"{_sentence(plan['background'])} {style} An empty scene: do NOT include any {labels} or any other main subject. "
-        "A complete, well-composed picture that fills the whole frame. No text, no watermark, no border.",
+        f"{_sentence(plan['background'])} {style} Show only the empty setting: no characters, animals, people or "
+        "foreground objects. A complete, well-composed picture that fills the whole frame. No text, no watermark, no border.",
         "landscape",
         False,
     )]

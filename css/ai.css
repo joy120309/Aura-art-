@@ -154,6 +154,7 @@
 .ai-actions[hidden] { display: none; }
 .ai-actions button { height: 38px; padding: 0 18px; font-size: 13.5px; }
 .ai-actions .material-symbols-outlined { font-size: 18px; }
+.ai-actions button[hidden] { display: none; }
 
 .ai-history { margin-top: 30px; }
 .ai-history[hidden] { display: none; }

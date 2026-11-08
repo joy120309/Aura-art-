@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/gif.css">
 </head>
 <body>
 
@@ -73,6 +74,7 @@
 
       <button class="rail-btn" data-panel="mood" data-i18n-title="moodSectionTitle" title="Mood Palette"><span class="material-symbols-outlined">palette</span></button>
       <button class="rail-btn" data-panel="view" data-i18n-title="viewSectionTitle" title="View"><span class="material-symbols-outlined">search</span></button>
+      <button class="rail-btn" id="gifBtn" type="button" data-i18n-title="gifTitle" title="Make a GIF"><span class="material-symbols-outlined">animation</span></button>
     </div>
 
     <div class="flyout" data-flyout="brush">
@@ -163,6 +165,59 @@
 
 </div>
 
+<div id="gifModal" class="modal-overlay hidden">
+  <div class="modal-card gif-card" role="dialog" aria-modal="true" aria-labelledby="gifHeading">
+    <button id="gifCloseBtn" class="icon-btn modal-close" data-i18n-title="critiqueCloseTitle" title="Close"><span class="material-symbols-outlined">close</span></button>
+    <div class="gif-head">
+      <h2 id="gifHeading" data-i18n="gifTitle">Make a GIF</h2>
+      <p data-i18n="gifIntro">Give each layer some motion, then export a looping GIF.</p>
+    </div>
+    <div class="gif-body">
+      <div class="gif-stage" id="gifStage">
+        <canvas id="gifPreview" width="450" height="300"></canvas>
+        <img id="gifResult" alt="" hidden>
+      </div>
+      <div class="gif-controls">
+        <div id="gifEdit">
+          <div class="gif-sec-head">
+            <h3 data-i18n="gifLayersHeading">Motion for each layer</h3>
+            <button id="gifShuffleBtn" type="button" class="ghost"><span class="material-symbols-outlined">shuffle</span><span data-i18n="gifShuffle">Surprise me</span></button>
+          </div>
+          <ul id="gifLayerList" class="gif-layers"></ul>
+          <div class="gif-settings">
+            <div class="wide">
+              <label class="field-label" for="gifDuration"><span data-i18n="gifDuration">Length</span><span class="field-value" id="gifDurationVal">3 s</span></label>
+              <input type="range" id="gifDuration" min="1" max="6" step="1" value="3">
+            </div>
+            <div>
+              <label class="field-label" for="gifFps" data-i18n="gifFps">Frame rate</label>
+              <select id="gifFps"><option value="10">10 fps</option><option value="15" selected>15 fps</option><option value="20">20 fps</option></select>
+            </div>
+            <div>
+              <label class="field-label" for="gifSize" data-i18n="gifSize">Size</label>
+              <select id="gifSize">
+                <option value="450" data-i18n="gifSizeSmall">Small (450 px)</option>
+                <option value="600" data-i18n="gifSizeMedium" selected>Medium (600 px)</option>
+                <option value="900" data-i18n="gifSizeLarge">Large (900 px)</option>
+              </select>
+            </div>
+          </div>
+          <button id="gifMakeBtn" type="button" class="primary ai-btn"><span class="material-symbols-outlined icon-fill">animation</span><span data-i18n="gifMake">Make GIF</span></button>
+        </div>
+        <div id="gifDone" hidden>
+          <p class="gif-done-title" data-i18n="gifDoneTitle">Your GIF is ready.</p>
+          <div class="gif-done-actions">
+            <a id="gifDownload" class="gif-dl" download="project-aura.gif" href="#"><span class="material-symbols-outlined">download</span><span data-i18n="gifDownload">Download GIF</span></a>
+            <button id="gifBackBtn" type="button" data-i18n="gifBack">Keep editing</button>
+          </div>
+        </div>
+        <div id="gifBar" class="gif-bar" hidden><i></i></div>
+        <p id="gifStatus" class="gif-status" role="status"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="critiqueModal" class="modal-overlay hidden">
   <div class="modal-card">
     <button id="critiqueCloseBtn" class="icon-btn modal-close" data-i18n-title="critiqueCloseTitle" title="Close"><span class="material-symbols-outlined">close</span></button>
@@ -207,5 +262,7 @@
 <script src="js/auth.js"></script>
 <script src="js/handoff.js"></script>
 <script src="js/app.js"></script>
+<script src="js/gifenc.js"></script>
+<script src="js/gif.js"></script>
 </body>
 </html>

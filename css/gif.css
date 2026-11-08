@@ -1,0 +1,97 @@
+/* Make a GIF (studio). Chrome and fields come from style.css. */
+
+.gif-card { width: 1000px; max-width: 100%; padding: 28px; }
+.gif-head h2 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.gif-head p { margin: 0; color: var(--text-dim); font-size: 14px; }
+
+.gif-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  margin-top: 20px;
+  align-items: start;
+}
+
+.gif-stage {
+  aspect-ratio: 3 / 2;
+  border-radius: 16px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#e4e4e8 0 25%, #f6f6f8 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+.gif-stage canvas,
+.gif-stage img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.gif-stage [hidden] { display: none; }
+
+.gif-controls { min-width: 0; }
+.gif-controls [hidden] { display: none; }
+.gif-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.gif-sec-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.gif-sec-head button { height: 28px; padding: 0 12px; font-size: 12px; }
+
+.gif-layers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gif-layer {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+.gif-thumb {
+  flex: none;
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  background: repeating-conic-gradient(#e4e4e8 0 25%, #f6f6f8 0 50%) 0 0 / 8px 8px;
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.gif-layer-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.gif-layer-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gif-layer-controls { display: flex; gap: 6px; }
+.gif-layer select { height: 30px; font-size: 12px; padding: 0 28px 0 10px; border-radius: 8px; background-position: right 8px center; }
+.gif-motion { flex: 1; min-width: 0; }
+.gif-speed { width: 64px; flex: none; }
+
+.gif-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 16px; }
+.gif-settings .field-label { margin: 0 0 6px; }
+.gif-settings .wide { grid-column: 1 / -1; }
+.gif-settings select { height: 34px; font-size: 13px; }
+
+.gif-controls .ai-btn { margin-top: 18px; height: 44px; font-size: 14.5px; }
+.gif-done-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.gif-done-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.gif-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 980px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gif-dl:hover { background: var(--accent-hover); }
+.gif-done-actions button { height: 40px; }
+
+.gif-bar { height: 6px; border-radius: 6px; background: var(--fill); overflow: hidden; margin-top: 14px; }
+.gif-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--gradient-brand); transition: width .12s linear; }
+.gif-status { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); white-space: pre-line; min-height: 18px; }
+.gif-status.error { color: var(--danger); }
+
+@media (max-width: 860px) {
+  .gif-card { padding: 22px 18px; }
+  .gif-body { grid-template-columns: 1fr; }
+}
