@@ -76,7 +76,8 @@
     'blend_hard_light', 'blend_darken', 'blend_lighten', 'blend_color_dodge', 'blend_color_burn', 'blend_difference',
     'blend_exclusion', 'layerLock', 'layerUnlock', 'layerLockedMsg', 'layerUpTitle', 'layerDownTitle',
     'layerDupTitle', 'layerMergeTitle', 'layerFlipHTitle', 'layerFlipVTitle', 'layerDragTitle', 'layerCopySuffix',
-    'mergeNoLower', 'mergeLowerLocked', 'moveHint'
+    'mergeNoLower', 'mergeLowerLocked', 'moveHint',
+    'savedLocalOnly', 'savedTooLarge', 'restoredStatus', 'loadingDrawing'
   ];
 
   const DICT = {
@@ -238,7 +239,11 @@
       layerFlipHTitle: 'Flip horizontally', layerFlipVTitle: 'Flip vertically',
       layerDragTitle: 'Drag to reorder', layerCopySuffix: 'copy',
       mergeNoLower: 'There is no layer below to merge into.', mergeLowerLocked: 'The layer below is locked.',
-      moveHint: 'Drag to move. Drag a corner to resize and the round handle to rotate (hold Shift for neat angles).'
+      moveHint: 'Drag to move. Drag a corner to resize and the round handle to rotate (hold Shift for neat angles).',
+      savedLocalOnly: "Saved on this device. The cloud backup isn't available right now.",
+      savedTooLarge: 'Saved on this device. The drawing is too big for the cloud backup.',
+      restoredStatus: 'Restored your last drawing.',
+      loadingDrawing: 'Loading your drawing…'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -384,7 +389,11 @@
       layerFlipHTitle: '좌우 반전', layerFlipVTitle: '상하 반전',
       layerDragTitle: '끌어서 순서 바꾸기', layerCopySuffix: '복사본',
       mergeNoLower: '병합할 아래 레이어가 없어요.', mergeLowerLocked: '아래 레이어가 잠겨 있어요.',
-      moveHint: '끌어서 옮기세요. 모서리를 끌면 크기, 둥근 핸들을 끌면 회전이 돼요 (Shift를 누르면 각도가 딱 맞춰져요).'
+      moveHint: '끌어서 옮기세요. 모서리를 끌면 크기, 둥근 핸들을 끌면 회전이 돼요 (Shift를 누르면 각도가 딱 맞춰져요).',
+      savedLocalOnly: '이 기기에 저장했어요. 클라우드 백업은 지금 사용할 수 없어요.',
+      savedTooLarge: '이 기기에 저장했어요. 그림이 커서 클라우드 백업은 하지 못했어요.',
+      restoredStatus: '마지막 그림을 불러왔어요.',
+      loadingDrawing: '그림을 불러오는 중…'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -529,7 +538,11 @@
       layerFlipHTitle: '左右反転', layerFlipVTitle: '上下反転',
       layerDragTitle: 'ドラッグして並べ替え', layerCopySuffix: 'コピー',
       mergeNoLower: '結合できる下のレイヤーがありません。', mergeLowerLocked: '下のレイヤーがロックされています。',
-      moveHint: 'ドラッグで移動します。角をドラッグでサイズ変更、丸いハンドルで回転できます（Shiftで角度が刻まれます）。'
+      moveHint: 'ドラッグで移動します。角をドラッグでサイズ変更、丸いハンドルで回転できます（Shiftで角度が刻まれます）。',
+      savedLocalOnly: 'この端末に保存しました。クラウドバックアップは現在ご利用いただけません。',
+      savedTooLarge: 'この端末に保存しました。絵が大きすぎてクラウドにはバックアップできませんでした。',
+      restoredStatus: '前回の絵を復元しました。',
+      loadingDrawing: '絵を読み込んでいます…'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -673,7 +686,11 @@
       layerFlipHTitle: '水平翻转', layerFlipVTitle: '垂直翻转',
       layerDragTitle: '拖动以调整顺序', layerCopySuffix: '副本',
       mergeNoLower: '下面没有可合并的图层。', mergeLowerLocked: '下方图层已锁定。',
-      moveHint: '拖动即可移动。拖动角点调整大小，拖动圆形手柄旋转（按住 Shift 可按固定角度旋转）。'
+      moveHint: '拖动即可移动。拖动角点调整大小，拖动圆形手柄旋转（按住 Shift 可按固定角度旋转）。',
+      savedLocalOnly: '已保存到此设备。云端备份暂时不可用。',
+      savedTooLarge: '已保存到此设备。作品太大，无法云端备份。',
+      restoredStatus: '已恢复你上次的作品。',
+      loadingDrawing: '正在载入你的作品…'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -822,7 +839,11 @@
       layerFlipHTitle: 'Voltear horizontalmente', layerFlipVTitle: 'Voltear verticalmente',
       layerDragTitle: 'Arrastra para reordenar', layerCopySuffix: 'copia',
       mergeNoLower: 'No hay ninguna capa debajo para combinar.', mergeLowerLocked: 'La capa de abajo está bloqueada.',
-      moveHint: 'Arrastra para mover. Arrastra una esquina para cambiar el tamaño y el tirador redondo para girar (con Mayús, ángulos exactos).'
+      moveHint: 'Arrastra para mover. Arrastra una esquina para cambiar el tamaño y el tirador redondo para girar (con Mayús, ángulos exactos).',
+      savedLocalOnly: 'Guardado en este dispositivo. La copia en la nube no está disponible ahora.',
+      savedTooLarge: 'Guardado en este dispositivo. El dibujo es demasiado grande para la copia en la nube.',
+      restoredStatus: 'Se restauró tu último dibujo.',
+      loadingDrawing: 'Cargando tu dibujo…'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -972,7 +993,11 @@
       layerFlipHTitle: 'Retourner horizontalement', layerFlipVTitle: 'Retourner verticalement',
       layerDragTitle: 'Glisser pour réorganiser', layerCopySuffix: 'copie',
       mergeNoLower: 'Il n’y a aucun calque en dessous à fusionner.', mergeLowerLocked: 'Le calque du dessous est verrouillé.',
-      moveHint: 'Glissez pour déplacer. Glissez un coin pour redimensionner et la poignée ronde pour pivoter (Maj pour des angles réguliers).'
+      moveHint: 'Glissez pour déplacer. Glissez un coin pour redimensionner et la poignée ronde pour pivoter (Maj pour des angles réguliers).',
+      savedLocalOnly: 'Enregistré sur cet appareil. La sauvegarde dans le cloud n’est pas disponible pour le moment.',
+      savedTooLarge: 'Enregistré sur cet appareil. Le dessin est trop volumineux pour la sauvegarde dans le cloud.',
+      restoredStatus: 'Votre dernier dessin a été restauré.',
+      loadingDrawing: 'Chargement de votre dessin…'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1122,7 +1147,11 @@
       layerFlipHTitle: 'Horizontal spiegeln', layerFlipVTitle: 'Vertikal spiegeln',
       layerDragTitle: 'Ziehen zum Umsortieren', layerCopySuffix: 'Kopie',
       mergeNoLower: 'Darunter gibt es keine Ebene zum Vereinen.', mergeLowerLocked: 'Die Ebene darunter ist gesperrt.',
-      moveHint: 'Ziehen zum Verschieben. Eine Ecke ziehen ändert die Größe, der runde Griff dreht (Umschalt für glatte Winkel).'
+      moveHint: 'Ziehen zum Verschieben. Eine Ecke ziehen ändert die Größe, der runde Griff dreht (Umschalt für glatte Winkel).',
+      savedLocalOnly: 'Auf diesem Gerät gespeichert. Die Cloud-Sicherung ist gerade nicht verfügbar.',
+      savedTooLarge: 'Auf diesem Gerät gespeichert. Die Zeichnung ist zu groß für die Cloud-Sicherung.',
+      restoredStatus: 'Deine letzte Zeichnung wurde wiederhergestellt.',
+      loadingDrawing: 'Deine Zeichnung wird geladen …'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1270,7 +1299,11 @@
       layerFlipHTitle: 'Capovolgi orizzontalmente', layerFlipVTitle: 'Capovolgi verticalmente',
       layerDragTitle: 'Trascina per riordinare', layerCopySuffix: 'copia',
       mergeNoLower: 'Non c’è nessun livello sotto con cui unire.', mergeLowerLocked: 'Il livello sotto è bloccato.',
-      moveHint: 'Trascina per spostare. Trascina un angolo per ridimensionare e la maniglia rotonda per ruotare (Maiusc per angoli netti).'
+      moveHint: 'Trascina per spostare. Trascina un angolo per ridimensionare e la maniglia rotonda per ruotare (Maiusc per angoli netti).',
+      savedLocalOnly: 'Salvato su questo dispositivo. Il backup nel cloud non è disponibile al momento.',
+      savedTooLarge: 'Salvato su questo dispositivo. Il disegno è troppo grande per il backup nel cloud.',
+      restoredStatus: 'Il tuo ultimo disegno è stato ripristinato.',
+      loadingDrawing: 'Caricamento del disegno…'
     }
   };
 

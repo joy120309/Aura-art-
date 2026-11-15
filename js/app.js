@@ -77,7 +77,8 @@
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
-    const ctx = canvas.getContext('2d');
+    // Layers are read back constantly (saving, transforms, fills), so keep them CPU-side.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (fillWhite) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -750,11 +751,22 @@
   });
 
   // ---- Save / load your work (private, per-account persistence) ----
+  // Your drawing is kept in two places: on this device (IndexedDB: instant, works
+  // offline, written a moment after each change and again when you leave the page)
+  // and, as long as it fits, as a backup in your account (one Firestore document per
+  // person; Cloud Storage isn't needed).
   const saveBtn = document.getElementById('saveBtn');
   const saveIcon = document.getElementById('saveIcon');
   const saveStatusLabel = document.getElementById('saveStatusLabel');
-  let autoSaveTimer = null;
-  let isSaving = false;
+  const CLOUD_BUDGET = 900 * 1024;   // characters of picture data; a Firestore document holds 1 MiB in all
+  const LOCAL_SAVE_DELAY = 1200;
+  const CLOUD_SAVE_DELAY = 6000;
+  let localTimer = null;
+  let cloudTimer = null;
+  let dirty = false;          // changes not yet written to this device
+  let cloudDirty = false;     // changes not yet backed up
+  let cloudRetryAt = 0;       // automatic backups wait until then after a failure
+  let projectReady = false;   // the saved drawing has been looked for; nothing is saved (or drawn) before that
 
   let saveStatusTimer = null;
   function setSaveStatus(text, kind) {
@@ -773,113 +785,347 @@
     return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
   }
 
-  let pendingSaveRequested = false;
-
-  async function saveProject(showToastFeedback) {
-    const user = firebase.auth().currentUser;
-    if (!user) return;
-    if (isSaving) {
-      pendingSaveRequested = true;
-      return;
+  // ---- on this device ----
+  let dbPromise = null;
+  function openDb() {
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+        const request = indexedDB.open('aura-studio', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'uid' });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      dbPromise.catch(() => { dbPromise = null; });   // try again next time
     }
-    isSaving = true;
-    // Background auto-saves stay silent (no spinner / "Saving…" chip) so the
-    // toolbar doesn't look busy on every stroke; only a manual Save shows progress.
-    if (showToastFeedback) {
-      saveIcon.classList.add('spinning');
-      setSaveStatus(t('savingStatus'), '');
-    }
+    return dbPromise;
+  }
 
-    try {
-      await withTimeout((async () => {
-        const storage = firebase.storage();
-        const folderRef = storage.ref(`drawings/${user.uid}`);
-        const existing = await folderRef.listAll();
-        await Promise.all(existing.items.map(item => item.delete()));
+  async function idbPut(record) {
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('projects', 'readwrite');
+      tx.objectStore('projects').put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('The write was cancelled'));
+    });
+  }
 
-        const layerMeta = [];
-        for (let i = 0; i < layers.length; i++) {
-          const layer = layers[i];
-          const blob = await new Promise(resolve => layer.canvas.toBlob(resolve, 'image/png'));
-          const fileRef = storage.ref(`drawings/${user.uid}/layer_${i}.png`);
-          await fileRef.put(blob, { contentType: 'image/png' });
-          const imageUrl = await fileRef.getDownloadURL();
-          layerMeta.push({ name: layer.name, visible: layer.visible, opacity: layer.opacity, blend: layer.blend, locked: layer.locked, paper: layer.paper, imageUrl });
+  async function idbGet(uid) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction('projects').objectStore('projects').get(uid);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function layerMeta(layer) {
+    return { name: layer.name, visible: layer.visible, opacity: layer.opacity, blend: layer.blend, locked: layer.locked, paper: layer.paper };
+  }
+
+  function activeIndex() {
+    return Math.max(0, layers.findIndex(l => l.id === activeLayerId));
+  }
+
+  // Raw pixels, read synchronously, so a save started as the page closes still has everything.
+  function localRecord(uid) {
+    return {
+      uid,
+      savedAt: Date.now(),
+      active: activeIndex(),
+      layers: layers.map((layer) => {
+        const { data } = layer.ctx.getImageData(0, 0, WIDTH, HEIGHT);
+        let blank = true;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] !== 0) { blank = false; break; }
         }
+        return { ...layerMeta(layer), pixels: blank ? null : data.buffer };
+      })
+    };
+  }
 
-        await firebase.firestore().collection('savedDrawings').doc(user.uid).set({
-          layers: layerMeta,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-      })(), 20000, 'Save timed out — please try again.');
-
-      setSaveStatus(t('savedStatus'), 'success');
-      if (showToastFeedback) window.showToast(t('savedStatus'), 'success');
+  async function flushLocal() {
+    clearTimeout(localTimer);
+    const user = firebase.auth().currentUser;
+    if (!user || !projectReady || !dirty) return true;
+    dirty = false;
+    try {
+      await idbPut(localRecord(user.uid));
+      return true;
     } catch (err) {
-      setSaveStatus('', '');
-      if (showToastFeedback) window.showToast(t('statusErrorPrefix') + err.message, 'error');
-    } finally {
-      isSaving = false;
-      saveIcon.classList.remove('spinning');
-      // If edits came in while this save was in flight, run another one now
-      // instead of silently dropping the latest changes.
-      if (pendingSaveRequested) {
-        pendingSaveRequested = false;
-        saveProject(false);
-      }
+      dirty = true;
+      console.warn('Could not save on this device:', err);
+      return false;
     }
   }
 
+  // ---- the backup in your account ----
+  // Each layer is squeezed (lossless PNG first, then WebP, then smaller) until the whole
+  // drawing fits into the one document every account is allowed.
+  const WEBP_LADDER = [
+    { type: 'image/png', scale: 1 },
+    { type: 'image/webp', q: 0.92, scale: 1 },
+    { type: 'image/webp', q: 0.8, scale: 1 },
+    { type: 'image/webp', q: 0.66, scale: 1 },
+    { type: 'image/webp', q: 0.8, scale: 0.75 },
+    { type: 'image/webp', q: 0.66, scale: 0.75 },
+    { type: 'image/webp', q: 0.6, scale: 0.55 },
+    { type: 'image/webp', q: 0.5, scale: 0.4 }
+  ];
+  const PNG_LADDER = [1, 0.85, 0.7, 0.55, 0.4].map(scale => ({ type: 'image/png', scale }));
+
+  let webpSupport = null;
+  async function supportsWebp() {
+    if (webpSupport === null) {
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      const blob = await new Promise(resolve => probe.toBlob(resolve, 'image/webp', 0.8));
+      webpSupport = !!blob && blob.type === 'image/webp';
+    }
+    return webpSupport;
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function encodeLayer(canvas, step) {
+    let source = canvas;
+    if (step.scale !== 1) {
+      source = document.createElement('canvas');
+      source.width = Math.round(WIDTH * step.scale);
+      source.height = Math.round(HEIGHT * step.scale);
+      const sctx = source.getContext('2d');
+      sctx.imageSmoothingQuality = 'high';
+      sctx.drawImage(canvas, 0, 0, source.width, source.height);
+    }
+    const blob = await new Promise(resolve => source.toBlob(resolve, step.type, step.q));
+    return blobToDataURL(blob);
+  }
+
+  async function encodeProject(copies) {
+    const ladder = (await supportsWebp()) ? WEBP_LADDER : PNG_LADDER;
+    const levels = copies.map(() => 0);
+    const urls = await Promise.all(copies.map(canvas => encodeLayer(canvas, ladder[0])));
+    const total = () => urls.reduce((sum, url) => sum + url.length, 0);
+    while (total() > CLOUD_BUDGET) {
+      // Squeeze the biggest layer that can still be squeezed.
+      let pick = -1;
+      urls.forEach((url, i) => {
+        if (levels[i] < ladder.length - 1 && (pick < 0 || url.length > urls[pick].length)) pick = i;
+      });
+      if (pick < 0) throw new Error('too-large');
+      levels[pick]++;
+      urls[pick] = await encodeLayer(copies[pick], ladder[levels[pick]]);
+    }
+    return urls;
+  }
+
+  // Backups run one after another (a manual Save waits for one already under way).
+  // Each resolves 'ok', 'skipped', 'too-large' or 'error'.
+  let cloudRun = Promise.resolve();
+  function syncCloud(manual) {
+    clearTimeout(cloudTimer);
+    cloudRun = cloudRun.then(() => runCloudSync(manual), () => runCloudSync(manual));
+    return cloudRun;
+  }
+
+  async function runCloudSync(manual) {
+    const user = firebase.auth().currentUser;
+    if (!user || !projectReady || (!cloudDirty && !manual)) return 'skipped';
+    // After a failure, automatic backups pause for a while instead of re-encoding the
+    // whole drawing every few seconds.
+    if (!manual && Date.now() < cloudRetryAt) {
+      cloudTimer = setTimeout(() => syncCloud(false), cloudRetryAt - Date.now());
+      return 'skipped';
+    }
+    cloudDirty = false;
+    try {
+      const copies = layers.map(snapshotCanvas);          // one consistent picture, even if you keep drawing
+      const metas = layers.map(layerMeta);
+      const active = activeIndex();
+      const urls = await encodeProject(copies);
+      await withTimeout(firebase.firestore().collection('savedDrawings').doc(user.uid).set({
+        w: WIDTH,
+        h: HEIGHT,
+        savedAt: Date.now(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        active,
+        layers: metas.map((meta, i) => ({ ...meta, data: urls[i] }))
+      }), 20000, 'Backup timed out');
+      return 'ok';
+    } catch (err) {
+      cloudDirty = true;
+      const tooLarge = !!err && err.message === 'too-large';
+      cloudRetryAt = Date.now() + (tooLarge ? 60000 : 20000);
+      console.warn('Could not back up the drawing:', err);
+      return tooLarge ? 'too-large' : 'error';
+    } finally {
+      // Edits that came in while this ran get their own backup a little later.
+      if (cloudDirty) cloudTimer = setTimeout(() => syncCloud(false), Math.max(CLOUD_SAVE_DELAY, cloudRetryAt - Date.now()));
+    }
+  }
+
+  async function saveProject(manual) {
+    const user = firebase.auth().currentUser;
+    if (!user || !projectReady) return;
+    if (manual) {
+      saveIcon.classList.add('spinning');
+      setSaveStatus(t('savingStatus'), '');
+    }
+    try {
+      dirty = true;
+      const savedHere = await flushLocal();
+      const backup = await syncCloud(true);
+      if (!manual) return;
+      if (backup === 'ok') {
+        setSaveStatus(t('savedStatus'), 'success');
+        window.showToast(t('savedStatus'), 'success');
+      } else if (savedHere) {
+        setSaveStatus(t('savedStatus'), 'success');
+        window.showToast(t(backup === 'too-large' ? 'savedTooLarge' : 'savedLocalOnly'), '');
+      } else {
+        throw new Error('Could not save your drawing.');
+      }
+    } catch (err) {
+      setSaveStatus('', '');
+      if (manual) window.showToast(t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      saveIcon.classList.remove('spinning');
+    }
+  }
+
+  // Called after every change: refreshes the thumbnails and schedules the two saves.
   function scheduleAutoSave() {
     refreshThumbs();
-    clearTimeout(autoSaveTimer);
-    autoSaveTimer = setTimeout(() => saveProject(false), 2500);
+    dirty = true;
+    cloudDirty = true;
+    clearTimeout(localTimer);
+    localTimer = setTimeout(flushLocal, LOCAL_SAVE_DELAY);
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => syncCloud(false), CLOUD_SAVE_DELAY);
+  }
+
+  // Leaving the page (closing the tab, switching away) saves right away.
+  window.addEventListener('pagehide', () => { flushLocal(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    flushLocal();
+    syncCloud(false);
+  });
+
+  // ---- restoring ----
+  // Replaces the layers with `entries`: [{ name, visible, opacity, blend, locked, paper, paint(layer) }].
+  async function restoreLayers(entries, active) {
+    layers.forEach(l => l.canvas.remove());
+    layers = [];
+    for (const [i, entry] of entries.entries()) {
+      const layer = createLayer(String(entry.name || '').slice(0, 40) || undefined);
+      layer.visible = entry.visible !== false;
+      layer.opacity = typeof entry.opacity === 'number' ? clamp(entry.opacity, 0, 100) : 100;
+      layer.blend = blendOf(entry.blend);
+      layer.locked = !!entry.locked;
+      layer.paper = typeof entry.paper === 'boolean' ? entry.paper : i === 0;
+      await entry.paint(layer);
+    }
+    if (!layers.length) createLayer(t('background'), true);
+    activeLayerId = layers[clamp(Number(active) || 0, 0, layers.length - 1)].id;
+    undoStack = [];
+    redoStack = [];
+    xform = null;
+    renderLayersList();
+  }
+
+  function localEntries(record) {
+    return record.layers.slice(0, 24).map(entry => ({
+      ...entry,
+      paint: async (layer) => {
+        if (entry.pixels && entry.pixels.byteLength === WIDTH * HEIGHT * 4) {
+          layer.ctx.putImageData(new ImageData(new Uint8ClampedArray(entry.pixels), WIDTH, HEIGHT), 0, 0);
+        }
+      }
+    }));
+  }
+
+  function cloudEntries(record) {
+    return record.layers.slice(0, 24).map(entry => ({
+      ...entry,
+      paint: async (layer) => {
+        if (typeof entry.data !== 'string' || !entry.data.startsWith('data:image/')) return;
+        try {
+          const img = await loadImg(entry.data);
+          layer.ctx.imageSmoothingQuality = 'high';
+          layer.ctx.drawImage(img, 0, 0, WIDTH, HEIGHT);
+        } catch (err) { /* a layer that won't decode stays empty */ }
+      }
+    }));
+  }
+
+  async function fetchCloud(uid) {
+    try {
+      const doc = await withTimeout(firebase.firestore().collection('savedDrawings').doc(uid).get(), 10000, 'Load timed out');
+      const data = doc.exists ? doc.data() : null;
+      return data && Array.isArray(data.layers) && data.layers.length ? data : null;
+    } catch (err) {
+      console.warn('Could not read the backup:', err);
+      return null;
+    }
   }
 
   async function loadProject() {
     const user = firebase.auth().currentUser;
-    if (!user) return false;
+    if (!user) { projectReady = true; return false; }
+    let local = null;
+    try { local = await idbGet(user.uid); } catch (err) { console.warn('Could not read the copy on this device:', err); }
+    if (local && !(Array.isArray(local.layers) && local.layers.length)) local = null;
+
+    const cloudRequest = fetchCloud(user.uid);
+    let restored = false;
     try {
-      const doc = await withTimeout(
-        firebase.firestore().collection('savedDrawings').doc(user.uid).get(),
-        10000,
-        'Load timed out'
-      );
-      if (!doc.exists) return false;
-      const data = doc.data();
-      if (!data.layers || !data.layers.length) return false;
-
-      // We have a real saved project — clear the placeholder blank canvas
-      // (already showing so the page never looks empty) before restoring it.
-      layers.forEach(l => l.canvas.remove());
-      layers = [];
-
-      for (const [i, layerData] of data.layers.entries()) {
-        const layer = createLayer(layerData.name);
-        layer.paper = typeof layerData.paper === 'boolean' ? layerData.paper : i === 0;
-        layer.blend = blendOf(layerData.blend);
-        layer.locked = !!layerData.locked;
-        layer.visible = layerData.visible !== false;
-        layer.opacity = typeof layerData.opacity === 'number' ? layerData.opacity : 100;
-        await new Promise((resolve) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            layer.ctx.drawImage(img, 0, 0, WIDTH, HEIGHT);
-            resolve();
-          };
-          img.onerror = () => resolve();
-          img.src = layerData.imageUrl;
-        });
+      if (local) {
+        await restoreLayers(localEntries(local), local.active);
+        restored = true;
+      } else {
+        // A new device: wait a moment for the backup (never longer, the canvas is waiting).
+        const cloud = await Promise.race([cloudRequest, new Promise(resolve => setTimeout(() => resolve(null), 4000))]);
+        if (cloud) {
+          await restoreLayers(cloudEntries(cloud), cloud.active);
+          restored = true;
+        }
       }
-      undoStack = [];
-      redoStack = [];
-      renderLayersList();
-      return true;
     } catch (err) {
-      console.error('Failed to load saved drawing:', err);
-      return false;
+      console.error('Failed to restore the saved drawing:', err);
     }
+    projectReady = true;
+    setSaveStatus('', '');
+    if (restored) window.showToast(t('restoredStatus'), 'success');
+    if (restored && !local) {   // came from the backup: keep a copy on this device too
+      dirty = true;
+      flushLocal();
+    }
+
+    // A backup that turns up later (saved from another device, or slow to arrive) replaces
+    // an untouched canvas.
+    cloudRequest.then(async (cloud) => {
+      if (!cloud || dirty || undoStack.length) return;
+      const newer = restored ? Number(cloud.savedAt) > ((local && local.savedAt) || 0) + 5000 : true;
+      if (!newer) return;
+      try {
+        await restoreLayers(cloudEntries(cloud), cloud.active);
+        window.showToast(t('restoredStatus'), 'success');
+        dirty = true;
+        await flushLocal();
+      } catch (err) {
+        console.error('Failed to restore the backup:', err);
+      }
+    });
+    return restored;
   }
 
   saveBtn.addEventListener('click', () => saveProject(true));
@@ -1650,7 +1896,7 @@
   // ---- Pointer events ----
   overlayCanvas.addEventListener('pointerdown', (e) => {
     const layer = getActiveLayer();
-    if (!layer) return;
+    if (!layer || !projectReady) return;
     try { overlayCanvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
     const pos = getPos(e);
     startX = pos.x; startY = pos.y; lastX = pos.x; lastY = pos.y;
@@ -1847,6 +2093,7 @@
   // js/gif.js reads the layers through this instead of owning them.
   window.AuraStudio = { WIDTH, HEIGHT, getLayers: () => layers };
 
+  setSaveStatus(t('loadingDrawing'), '');
   let canvasInitialized = false;
   firebase.auth().onAuthStateChanged(async (user) => {
     if (!user || canvasInitialized) return;
