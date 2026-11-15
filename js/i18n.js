@@ -77,7 +77,10 @@
     'blend_exclusion', 'layerLock', 'layerUnlock', 'layerLockedMsg', 'layerUpTitle', 'layerDownTitle',
     'layerDupTitle', 'layerMergeTitle', 'layerFlipHTitle', 'layerFlipVTitle', 'layerDragTitle', 'layerCopySuffix',
     'mergeNoLower', 'mergeLowerLocked', 'moveHint',
-    'savedLocalOnly', 'savedTooLarge', 'restoredStatus', 'loadingDrawing'
+    'savedLocalOnly', 'savedTooLarge', 'restoredStatus', 'loadingDrawing',
+    'gpAddText', 'gpTextDefault', 'gpTextPlaceholder', 'gpTextOutline', 'gpFontBold',
+    'gpFontClean', 'gpFontSerif', 'gpFontHand', 'gpFontMono', 'gpDuplicateTitle',
+    'gpPost', 'gpPostTooBig', 'gpRestored'
   ];
 
   const DICT = {
@@ -243,7 +246,14 @@
       savedLocalOnly: "Saved on this device. The cloud backup isn't available right now.",
       savedTooLarge: 'Saved on this device. The drawing is too big for the cloud backup.',
       restoredStatus: 'Restored your last drawing.',
-      loadingDrawing: 'Loading your drawing…'
+      loadingDrawing: 'Loading your drawing…',
+      gpAddText: 'Add text', gpTextDefault: 'Your text',
+      gpTextPlaceholder: 'Type your text…', gpTextOutline: 'Outline',
+      gpFontBold: 'Bold', gpFontClean: 'Clean',
+      gpFontSerif: 'Serif', gpFontHand: 'Handwritten',
+      gpFontMono: 'Mono', gpDuplicateTitle: 'Duplicate layer (Ctrl+D)',
+      gpPost: 'Post to gallery', gpPostTooBig: 'This GIF is too big for the gallery, even after shrinking it. Try a shorter or simpler one.',
+      gpRestored: 'Restored your last GIF project.'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -393,7 +403,14 @@
       savedLocalOnly: '이 기기에 저장했어요. 클라우드 백업은 지금 사용할 수 없어요.',
       savedTooLarge: '이 기기에 저장했어요. 그림이 커서 클라우드 백업은 하지 못했어요.',
       restoredStatus: '마지막 그림을 불러왔어요.',
-      loadingDrawing: '그림을 불러오는 중…'
+      loadingDrawing: '그림을 불러오는 중…',
+      gpAddText: '텍스트 추가', gpTextDefault: '여기에 글자',
+      gpTextPlaceholder: '글자를 입력하세요…', gpTextOutline: '외곽선',
+      gpFontBold: '굵게', gpFontClean: '깔끔하게',
+      gpFontSerif: '세리프', gpFontHand: '손글씨',
+      gpFontMono: '고정폭', gpDuplicateTitle: '레이어 복제 (Ctrl+D)',
+      gpPost: '갤러리에 올리기', gpPostTooBig: '이 GIF는 줄여 봐도 갤러리에 올리기에 너무 커요. 더 짧거나 단순하게 만들어 보세요.',
+      gpRestored: '마지막 GIF 작업을 불러왔어요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -542,7 +559,14 @@
       savedLocalOnly: 'この端末に保存しました。クラウドバックアップは現在ご利用いただけません。',
       savedTooLarge: 'この端末に保存しました。絵が大きすぎてクラウドにはバックアップできませんでした。',
       restoredStatus: '前回の絵を復元しました。',
-      loadingDrawing: '絵を読み込んでいます…'
+      loadingDrawing: '絵を読み込んでいます…',
+      gpAddText: 'テキストを追加', gpTextDefault: 'ここに文字',
+      gpTextPlaceholder: '文字を入力してください…', gpTextOutline: '縁取り',
+      gpFontBold: '太字', gpFontClean: 'すっきり',
+      gpFontSerif: '明朝', gpFontHand: '手書き風',
+      gpFontMono: '等幅', gpDuplicateTitle: 'レイヤーを複製 (Ctrl+D)',
+      gpPost: 'ギャラリーに投稿', gpPostTooBig: 'このGIFは小さくしてもギャラリーには大きすぎます。もっと短く、またはシンプルにしてみてください。',
+      gpRestored: '前回のGIF作業を復元しました。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -690,7 +714,14 @@
       savedLocalOnly: '已保存到此设备。云端备份暂时不可用。',
       savedTooLarge: '已保存到此设备。作品太大，无法云端备份。',
       restoredStatus: '已恢复你上次的作品。',
-      loadingDrawing: '正在载入你的作品…'
+      loadingDrawing: '正在载入你的作品…',
+      gpAddText: '添加文字', gpTextDefault: '在此输入文字',
+      gpTextPlaceholder: '输入你的文字…', gpTextOutline: '描边',
+      gpFontBold: '粗体', gpFontClean: '简洁',
+      gpFontSerif: '衬线', gpFontHand: '手写',
+      gpFontMono: '等宽', gpDuplicateTitle: '复制图层 (Ctrl+D)',
+      gpPost: '发布到作品墙', gpPostTooBig: '这个 GIF 即使缩小后也太大，无法发布。请试试更短或更简单的。',
+      gpRestored: '已恢复你上次的 GIF 项目。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -843,7 +874,14 @@
       savedLocalOnly: 'Guardado en este dispositivo. La copia en la nube no está disponible ahora.',
       savedTooLarge: 'Guardado en este dispositivo. El dibujo es demasiado grande para la copia en la nube.',
       restoredStatus: 'Se restauró tu último dibujo.',
-      loadingDrawing: 'Cargando tu dibujo…'
+      loadingDrawing: 'Cargando tu dibujo…',
+      gpAddText: 'Añadir texto', gpTextDefault: 'Tu texto',
+      gpTextPlaceholder: 'Escribe tu texto…', gpTextOutline: 'Contorno',
+      gpFontBold: 'Negrita', gpFontClean: 'Limpia',
+      gpFontSerif: 'Serif', gpFontHand: 'Manuscrita',
+      gpFontMono: 'Monoespaciada', gpDuplicateTitle: 'Duplicar capa (Ctrl+D)',
+      gpPost: 'Publicar en la galería', gpPostTooBig: 'Este GIF es demasiado grande para la galería, incluso reducido. Prueba con uno más corto o más sencillo.',
+      gpRestored: 'Se restauró tu último proyecto de GIF.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -997,7 +1035,14 @@
       savedLocalOnly: 'Enregistré sur cet appareil. La sauvegarde dans le cloud n’est pas disponible pour le moment.',
       savedTooLarge: 'Enregistré sur cet appareil. Le dessin est trop volumineux pour la sauvegarde dans le cloud.',
       restoredStatus: 'Votre dernier dessin a été restauré.',
-      loadingDrawing: 'Chargement de votre dessin…'
+      loadingDrawing: 'Chargement de votre dessin…',
+      gpAddText: 'Ajouter du texte', gpTextDefault: 'Votre texte',
+      gpTextPlaceholder: 'Saisissez votre texte…', gpTextOutline: 'Contour',
+      gpFontBold: 'Gras', gpFontClean: 'Épurée',
+      gpFontSerif: 'Serif', gpFontHand: 'Manuscrite',
+      gpFontMono: 'Chasse fixe', gpDuplicateTitle: 'Dupliquer le calque (Ctrl+D)',
+      gpPost: 'Publier dans la galerie', gpPostTooBig: 'Ce GIF est trop lourd pour la galerie, même réduit. Essayez-en un plus court ou plus simple.',
+      gpRestored: 'Votre dernier projet GIF a été restauré.'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1151,7 +1196,14 @@
       savedLocalOnly: 'Auf diesem Gerät gespeichert. Die Cloud-Sicherung ist gerade nicht verfügbar.',
       savedTooLarge: 'Auf diesem Gerät gespeichert. Die Zeichnung ist zu groß für die Cloud-Sicherung.',
       restoredStatus: 'Deine letzte Zeichnung wurde wiederhergestellt.',
-      loadingDrawing: 'Deine Zeichnung wird geladen …'
+      loadingDrawing: 'Deine Zeichnung wird geladen …',
+      gpAddText: 'Text hinzufügen', gpTextDefault: 'Dein Text',
+      gpTextPlaceholder: 'Gib deinen Text ein …', gpTextOutline: 'Kontur',
+      gpFontBold: 'Fett', gpFontClean: 'Klar',
+      gpFontSerif: 'Serif', gpFontHand: 'Handschrift',
+      gpFontMono: 'Monospace', gpDuplicateTitle: 'Ebene duplizieren (Strg+D)',
+      gpPost: 'In der Galerie posten', gpPostTooBig: 'Dieses GIF ist selbst verkleinert zu groß für die Galerie. Versuche ein kürzeres oder einfacheres.',
+      gpRestored: 'Dein letztes GIF-Projekt wurde wiederhergestellt.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1303,7 +1355,14 @@
       savedLocalOnly: 'Salvato su questo dispositivo. Il backup nel cloud non è disponibile al momento.',
       savedTooLarge: 'Salvato su questo dispositivo. Il disegno è troppo grande per il backup nel cloud.',
       restoredStatus: 'Il tuo ultimo disegno è stato ripristinato.',
-      loadingDrawing: 'Caricamento del disegno…'
+      loadingDrawing: 'Caricamento del disegno…',
+      gpAddText: 'Aggiungi testo', gpTextDefault: 'Il tuo testo',
+      gpTextPlaceholder: 'Scrivi il tuo testo…', gpTextOutline: 'Contorno',
+      gpFontBold: 'Grassetto', gpFontClean: 'Pulito',
+      gpFontSerif: 'Serif', gpFontHand: 'A mano',
+      gpFontMono: 'Monospazio', gpDuplicateTitle: 'Duplica livello (Ctrl+D)',
+      gpPost: 'Pubblica nella galleria', gpPostTooBig: 'Questa GIF è troppo pesante per la galleria, anche rimpicciolita. Prova con una più corta o più semplice.',
+      gpRestored: 'Il tuo ultimo progetto GIF è stato ripristinato.'
     }
   };
 

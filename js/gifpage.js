@@ -34,6 +34,10 @@
   const playBtn = $('gpPlayBtn');
   const promptEl = $('gpPrompt'), layeredEl = $('gpLayered');
   const generateBtn = $('gpGenerateBtn'), genStatus = $('gpGenStatus');
+  const blendEl = $('gpBlend'), flipHBtn = $('gpFlipH'), flipVBtn = $('gpFlipV');
+  const textBtn = $('gpTextBtn'), textBox = $('gpTextBox'), textValue = $('gpTextValue');
+  const textColor = $('gpTextColor'), textFont = $('gpTextFont'), textOutline = $('gpTextOutline');
+  const postBtn = $('gpPostBtn');
 
   const layers = [];           // back to front
   let nextId = 1;
@@ -49,6 +53,11 @@
   let generating = false;
   let cancelled = false;
   let resultUrl = null;
+  let resultBlob = null;       // the GIF on screen, kept for posting it
+  let projectReady = false;    // the saved project has been looked for; nothing is saved before that
+  const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
+    'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'];
+  const newKey = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
   const authReady = new Promise((resolve) => {
     const stop = firebase.auth().onAuthStateChanged((user) => {
@@ -153,10 +162,14 @@
       canvas,
       visible: true,
       opacity: 100,
+      blend: 'normal',
       cfg: { ...STILL },
       pivot,
-      base: { dx: 0, dy: 0, scale, rot: 0 },
-      thumb: makeThumb(canvas, pivot.box)
+      base: { dx: 0, dy: 0, scale, rot: 0, flipX: false, flipY: false },
+      thumb: makeThumb(canvas, pivot.box),
+      blobKey: newKey(),     // names the picture when the project is saved
+      text: null,            // { value, color, font, outline } for a text layer
+      ai: false              // made with AI (the gallery shows a badge)
     };
     layers.push(layer);
     return layer;
@@ -196,6 +209,103 @@
     layersChanged();
   }
 
+  function duplicateLayer(id) {
+    const source = layers.find((l) => l.id === id);
+    if (!source) return;
+    if (layers.length >= MAX_LAYERS) { window.showToast(t('gpLimit').replace('{n}', MAX_LAYERS), 'error'); return; }
+    const canvas = srcCanvas();
+    canvas.getContext('2d').drawImage(source.canvas, 0, 0);
+    const copy = addLayer(`${source.name} ${t('layerCopySuffix')}`.slice(0, 30), canvas, source.base.scale);
+    copy.blobKey = source.blobKey;                       // the same picture, stored once
+    copy.visible = source.visible;
+    copy.opacity = source.opacity;
+    copy.blend = source.blend;
+    copy.cfg = { ...source.cfg };
+    copy.base = { ...source.base, dx: source.base.dx + 30, dy: source.base.dy + 30 };
+    copy.text = source.text ? { ...source.text } : null;
+    copy.ai = source.ai;
+    layers.splice(layers.indexOf(copy), 1);              // right above the original
+    layers.splice(layers.indexOf(source) + 1, 0, copy);
+    selectedId = copy.id;
+    layersChanged();
+  }
+
+  // ---------- Text layers ----------
+  const TEXT_FONTS = {
+    bold: { family: 'Impact, "Arial Black", Haettenschweiler, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif', weight: 400 },
+    clean: { family: 'Inter, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif', weight: 700 },
+    serif: { family: 'Georgia, "Times New Roman", Batang, "Apple Myungjo", serif', weight: 700 },
+    hand: { family: '"Comic Sans MS", "Segoe Print", "Bradley Hand", "Malgun Gothic", cursive', weight: 700 },
+    mono: { family: 'Consolas, "Courier New", "Malgun Gothic", monospace', weight: 700 }
+  };
+
+  const CJK = /[぀-ヿ㐀-鿿가-힯]/;
+
+  function lightness(hex) {
+    const n = parseInt(String(hex).slice(1), 16) || 0;
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  }
+
+  // The words drawn big on a see-through layer picture (the layer's own scale shrinks them).
+  function renderText(spec) {
+    const c = srcCanvas();
+    const x = c.getContext('2d');
+    let font = TEXT_FONTS[spec.font] || TEXT_FONTS.bold;
+    // The heavy Latin faces have no Korean, Japanese or Chinese letters, and the fallback
+    // would come out thin: use a real bold CJK face for those.
+    if (CJK.test(spec.value) && font.weight < 700) {
+      font = { family: '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Yu Gothic", "Microsoft YaHei", sans-serif', weight: 800 };
+    }
+    const lines = String(spec.value || '').split('\n').slice(0, 4);
+    let size = 200;
+    const setFont = () => { x.font = `${font.weight} ${size}px ${font.family}`; };
+    setFont();
+    const widest = Math.max(1, ...lines.map((line) => x.measureText(line).width));
+    if (widest > SRC_W * 0.9) {
+      size = Math.max(24, Math.floor((size * SRC_W * 0.9) / widest));
+      setFont();
+    }
+    const lineHeight = size * 1.12;
+    const top = SRC_H / 2 - ((lines.length - 1) * lineHeight) / 2;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.lineJoin = 'round';
+    lines.forEach((line, i) => {
+      const y = top + i * lineHeight;
+      if (spec.outline) {
+        x.lineWidth = Math.max(6, size * 0.14);
+        x.strokeStyle = lightness(spec.color) > 0.55 ? '#000000' : '#ffffff';
+        x.strokeText(line, SRC_W / 2, y);
+      }
+      x.fillStyle = spec.color;
+      x.fillText(line, SRC_W / 2, y);
+    });
+    return c;
+  }
+
+  function addTextLayer() {
+    if (layers.length >= MAX_LAYERS) { window.showToast(t('gpLimit').replace('{n}', MAX_LAYERS), 'error'); return; }
+    const spec = { value: t('gpTextDefault'), color: '#ffffff', font: 'bold', outline: true };
+    const layer = addLayer(spec.value.slice(0, 30), renderText(spec));
+    layer.text = spec;
+    if (layers.length > 1) layer.base.dy = H * 0.32;      // a caption sits low, like in a video
+    selectedId = layer.id;
+    layersChanged();
+    resume(true);
+    textValue.focus();
+    textValue.select();
+  }
+
+  function updateText(layer) {
+    layer.canvas = renderText(layer.text);
+    layer.pivot = core.contentBox(layer.canvas);
+    layer.thumb = makeThumb(layer.canvas, layer.pivot.box);
+    layer.blobKey = newKey();
+    layer.name = (layer.text.value.split('\n')[0] || t('gpAddText')).trim().slice(0, 30) || t('gpAddText');
+    renderLayers();
+    dirty = true;
+  }
+
   function renderLayers() {
     layerList.textContent = '';
     layers.slice().reverse().forEach((layer, row) => {
@@ -224,6 +334,7 @@
         button(layer.visible ? 'visibility' : 'visibility_off', t('layerVisTitle'), false, () => { layer.visible = !layer.visible; layersChanged(); }),
         button('keyboard_arrow_up', t('gpForward'), row === 0, () => moveLayer(layer.id, 1)),
         button('keyboard_arrow_down', t('gpBackward'), row === layers.length - 1, () => moveLayer(layer.id, -1)),
+        button('content_copy', t('gpDuplicateTitle'), layers.length >= MAX_LAYERS, () => duplicateLayer(layer.id)),
         button('delete', t('deleteLayerTitle'), false, () => removeLayer(layer.id))
       );
       li.addEventListener('click', () => select(layer.id));
@@ -263,6 +374,16 @@
     strengthEl.hidden = NO_STRENGTH.has(layer.cfg.motion);
     speedEl.hidden = layer.cfg.motion === 'none';
     [scaleEl, rotateEl, opacityEl, strengthEl].forEach(fillRange);
+    blendEl.value = layer.blend || 'normal';
+    flipHBtn.classList.toggle('on', !!layer.base.flipX);
+    flipVBtn.classList.toggle('on', !!layer.base.flipY);
+    textBox.hidden = !layer.text;
+    if (layer.text) {
+      if (document.activeElement !== textValue) textValue.value = layer.text.value;
+      textColor.value = layer.text.color;
+      textFont.value = layer.text.font;
+      textOutline.checked = !!layer.text.outline;
+    }
   }
 
   scaleEl.addEventListener('input', () => {
@@ -289,6 +410,31 @@
     fillRange(opacityEl);
     dirty = true;
   });
+  blendEl.addEventListener('change', () => {
+    const layer = selected();
+    if (layer) {
+      layer.blend = BLEND_MODES.includes(blendEl.value) ? blendEl.value : 'normal';
+      dirty = true;
+    }
+    blendEl.blur();
+  });
+  [[flipHBtn, 'flipX'], [flipVBtn, 'flipY']].forEach(([button, key]) => button.addEventListener('click', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.base[key] = !layer.base[key];
+    syncInspector();
+    dirty = true;
+  }));
+  const onTextEdit = () => {
+    const layer = selected();
+    if (!layer || !layer.text) return;
+    layer.text = { value: textValue.value, color: textColor.value, font: textFont.value, outline: textOutline.checked };
+    updateText(layer);
+  };
+  [[textValue, 'input'], [textColor, 'input'], [textFont, 'change'], [textOutline, 'change']]
+    .forEach(([el, type]) => el.addEventListener(type, onTextEdit));
+  textBtn.addEventListener('click', addTextLayer);
+
   motionEl.addEventListener('change', () => {
     const layer = selected();
     if (!layer) return;
@@ -317,8 +463,8 @@
     return { motion: pick.motion, speed: Math.random() < 0.4 ? 2 : 1, strength: 25 + Math.round(Math.random() * 35) };
   }
 
-  function applyLook(name) {
-    const shown = layers.filter((l) => l.visible);
+  function applyLook(name, only) {
+    const shown = (only || layers).filter((l) => l.visible);
     const n = shown.length;
     if (!n) return;
     let moving = 0;
@@ -440,9 +586,13 @@
   stage.addEventListener('pointercancel', endDrag);
 
   document.addEventListener('keydown', (e) => {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selected() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+    if (!selected() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       removeLayer(selectedId);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {   // duplicate
+      e.preventDefault();
+      duplicateLayer(selectedId);
     }
   });
 
@@ -570,10 +720,15 @@
       if (layered) {
         const images = await Promise.all([data.background.image, ...data.elements.map((el) => el.image)].map(loadImage));
         const bg = addLayer(t('background'), canvasFromImage(images[0]));
+        bg.ai = true;
         selectedId = bg.id;
         data.elements.forEach((el, i) => {
           const canvas = placeElement(images[i + 1], el.box);
-          if (canvas) selectedId = addLayer(el.name, canvas).id;
+          if (canvas) {
+            const piece = addLayer(el.name, canvas);
+            piece.ai = true;
+            selectedId = piece.id;
+          }
         });
         layersChanged();
         // A layered picture is made for parallax; tell the user nothing, just show it moving.
@@ -583,6 +738,7 @@
       } else {
         const img = await loadImage(data.image);
         const layer = addLayer(prompt.slice(0, 30), canvasFromImage(img), wasEmpty ? 1 : 0.55);
+        layer.ai = true;
         layer.cfg = defaultCfg(wasEmpty, layers.filter((l) => l.cfg.motion !== 'none').length);
         selectedId = layer.id;
         layersChanged();
@@ -648,6 +804,8 @@
       if (!made) return;
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(made.blob);
+      resultBlob = made.blob;
+      postBtn.disabled = false;
       resultImg.src = resultUrl;
       downloadLink.href = resultUrl;
       editView.hidden = true;
@@ -679,6 +837,218 @@
   });
   fpsEl.addEventListener('change', () => { fps = Number(fpsEl.value); });
 
+  // ---------- Post to the gallery ----------
+  const POST_LIMIT = 640 * 1024;     // a post is one Firestore document (1 MiB), and base64 adds a third
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function postToGallery() {
+    const user = firebase.auth().currentUser;
+    if (!user || !resultBlob || busy) return;
+    busy = true;
+    postBtn.disabled = true;
+    const info = statusEl.textContent;
+    try {
+      let blob = resultBlob;
+      let w = Number(sizeEl.value);
+      let frames = Math.round(seconds * fps);
+      // Too big for a post? Make it smaller, then shorter, until it fits.
+      for (let attempt = 0; attempt < 5 && blob.size > POST_LIMIT; attempt++) {
+        const ratio = (POST_LIMIT * 0.85) / blob.size;
+        if (w > 240) w = Math.max(240, Math.floor((w * Math.sqrt(ratio)) / 2) * 2);
+        else frames = Math.max(8, Math.floor(frames * ratio));
+        bar.hidden = false;
+        barFill.style.width = '0%';
+        setStatus(t('gifMaking'), '');
+        const made = await core.exportGif({
+          getLayers: () => layers,
+          w,
+          h: Math.round((w * H) / W),
+          frames,
+          fps,
+          onProgress: (p) => { barFill.style.width = Math.round(p * 100) + '%'; },
+          isCancelled: () => false
+        });
+        if (!made) break;
+        blob = made.blob;
+      }
+      bar.hidden = true;
+      if (blob.size > POST_LIMIT) throw Object.assign(new Error(t('gpPostTooBig')), { friendly: true });
+      setStatus(t('postingStatus'), '');
+      const imageUrl = await blobToDataUrl(blob);
+      await firebase.firestore().collection('posts').add({
+        authorUid: user.uid,
+        authorEmail: user.email || '',
+        imageUrl,
+        usedAI: layers.some((l) => l.ai),
+        isGif: true,
+        likeCount: 0,
+        commentCount: 0,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      window.showToast(t('postedStatus'), 'success');
+    } catch (err) {
+      console.error('Could not post the GIF:', err);
+      window.showToast(err.friendly ? err.message : t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      bar.hidden = true;
+      setStatus(info, '');
+      busy = false;
+      postBtn.disabled = false;
+    }
+  }
+
+  // ---------- Keeping the project ----------
+  // The layers and their settings are kept on this device (IndexedDB), so a reload or a
+  // closed tab doesn't lose the work. Each picture is stored once; saving after you move
+  // things around only rewrites the small settings record.
+  let dbPromise = null;
+  function openDb() {
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+        const request = indexedDB.open('aura-gif', 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore('projects', { keyPath: 'uid' });
+          request.result.createObjectStore('pictures');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      dbPromise.catch(() => { dbPromise = null; });
+    }
+    return dbPromise;
+  }
+
+  const requestResult = (request) => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const transactionDone = (tx) => new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('The write was cancelled'));
+  });
+  // Lossless WebP where the browser can make it (PNG otherwise).
+  const canvasBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 1));
+
+  const storedKeys = new Set();     // pictures already in the database
+  let lastSignature = '';
+  let saving = false;
+
+  function signature() {
+    return JSON.stringify([seconds, fps, sizeEl.value, layers.findIndex((l) => l.id === selectedId),
+      layers.map((l) => [l.blobKey, l.name, l.visible, l.opacity, l.blend, l.cfg, l.base, l.text, l.ai])]);
+  }
+
+  async function saveProject() {
+    const user = firebase.auth().currentUser;
+    if (!user || !projectReady || saving) return;
+    const sig = signature();
+    if (sig === lastSignature) return;
+    saving = true;
+    try {
+      const db = await openDb();
+      for (const layer of layers.slice()) {
+        if (storedKeys.has(layer.blobKey)) continue;
+        const blob = await canvasBlob(layer.canvas);
+        const tx = db.transaction('pictures', 'readwrite');
+        tx.objectStore('pictures').put(blob, `${user.uid}/${layer.blobKey}`);
+        await transactionDone(tx);
+        storedKeys.add(layer.blobKey);
+      }
+      const tx = db.transaction(['projects', 'pictures'], 'readwrite');
+      tx.objectStore('projects').put({
+        uid: user.uid,
+        savedAt: Date.now(),
+        seconds,
+        fps,
+        size: sizeEl.value,
+        selected: layers.findIndex((l) => l.id === selectedId),
+        layers: layers.map((l) => ({
+          key: l.blobKey, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend,
+          cfg: l.cfg, base: l.base, text: l.text, ai: l.ai
+        }))
+      });
+      const used = new Set(layers.map((l) => l.blobKey));
+      for (const key of Array.from(storedKeys)) {
+        if (used.has(key)) continue;       // a picture no layer uses any more
+        tx.objectStore('pictures').delete(`${user.uid}/${key}`);
+        storedKeys.delete(key);
+      }
+      await transactionDone(tx);
+      lastSignature = sig;
+    } catch (err) {
+      console.warn('Could not save the GIF project:', err);
+    } finally {
+      saving = false;
+    }
+  }
+
+  const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+  const cleanCfg = (cfg) => ({
+    motion: cfg && MOTIONS.includes(cfg.motion) ? cfg.motion : 'none',
+    speed: [1, 2, 3].includes(Number(cfg && cfg.speed)) ? Number(cfg.speed) : 1,
+    strength: clamp(num(cfg && cfg.strength, 40), 5, 100)
+  });
+  const cleanBase = (b) => ({
+    dx: clamp(num(b && b.dx, 0), -2000, 2000),
+    dy: clamp(num(b && b.dy, 0), -2000, 2000),
+    scale: clamp(num(b && b.scale, 1), 0.1, 3),
+    rot: num(b && b.rot, 0),
+    flipX: !!(b && b.flipX),
+    flipY: !!(b && b.flipY)
+  });
+  const cleanText = (x) => (x && typeof x.value === 'string'
+    ? { value: x.value.slice(0, 120), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#ffffff', font: TEXT_FONTS[x.font] ? x.font : 'bold', outline: !!x.outline }
+    : null);
+
+  async function restoreProject() {
+    const user = firebase.auth().currentUser || await authReady;
+    const db = await openDb();
+    const record = await requestResult(db.transaction('projects').objectStore('projects').get(user.uid));
+    if (!record || !Array.isArray(record.layers) || !record.layers.length) return;
+    for (const item of record.layers.slice(0, MAX_LAYERS)) {
+      if (!item || typeof item.key !== 'string') continue;
+      const blob = await requestResult(db.transaction('pictures').objectStore('pictures').get(`${user.uid}/${item.key}`));
+      if (!(blob instanceof Blob)) continue;
+      let bitmap;
+      try { bitmap = await createImageBitmap(blob); } catch (e) { continue; }
+      const canvas = srcCanvas();
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, SRC_W, SRC_H);
+      if (bitmap.close) bitmap.close();
+      const layer = addLayer(String(item.name || '').slice(0, 30) || `${t('layer')} ${nextId}`, canvas, 1);
+      layer.blobKey = item.key;
+      storedKeys.add(item.key);
+      layer.visible = item.visible !== false;
+      layer.opacity = clamp(num(item.opacity, 100), 0, 100);
+      layer.blend = BLEND_MODES.includes(item.blend) ? item.blend : 'normal';
+      layer.cfg = cleanCfg(item.cfg);
+      layer.base = cleanBase(item.base);
+      layer.text = cleanText(item.text);
+      layer.ai = !!item.ai;
+    }
+    if (!layers.length) return;
+    seconds = clamp(Math.round(num(record.seconds, 3)), 1, 6);
+    fps = [10, 15, 20].includes(Number(record.fps)) ? Number(record.fps) : 15;
+    if (['450', '600', '900'].includes(String(record.size))) sizeEl.value = String(record.size);
+    durationEl.value = seconds;
+    durationVal.textContent = t('gifSecondsFmt').replace('{n}', seconds);
+    fillRange(durationEl);
+    fpsEl.value = String(fps);
+    selectedId = (layers[num(record.selected, layers.length - 1)] || layers[layers.length - 1]).id;
+    layersChanged();
+    resume(true);
+    lastSignature = signature();
+    window.showToast(t('gpRestored'), 'success');
+  }
+
   // ---------- Pictures sent over from AI Draw ----------
   async function importHandoff() {
     await authReady;
@@ -692,12 +1062,13 @@
       const layer = addLayer(String(item.name || '').slice(0, 30) || `${t('layer')} ${nextId}`, canvasFromImage(img));
       layer.visible = item.visible !== false;
       layer.opacity = clamp(Number(item.opacity) || 100, 0, 100);
+      layer.ai = true;
       selectedId = layer.id;
     }
     const added = layers.length - before;
     if (!added) return;
     layersChanged();
-    applyLook(added > 1 ? 'parallax' : 'zoom');
+    applyLook(added > 1 ? 'parallax' : 'zoom', layers.slice(before));
     window.showToast(added === 1 ? t('importedOne') : t('importedMany').replace('{n}', added), 'success');
   }
 
@@ -714,5 +1085,14 @@
   renderLayers();
   syncInspector();
   fillRange(durationEl);
-  importHandoff().catch((err) => console.error('Could not import from AI Draw:', err));
+  postBtn.addEventListener('click', postToGallery);
+  // Your last project comes back first; a picture sent from AI Draw is added on top of it.
+  restoreProject()
+    // if the saved project couldn't be read, don't let an empty page overwrite it
+    .catch((err) => { console.error('Could not restore the GIF project:', err); lastSignature = signature(); })
+    .then(() => { projectReady = true; return importHandoff(); })
+    .catch((err) => console.error('Could not import from AI Draw:', err));
+  setInterval(saveProject, 1000);
+  window.addEventListener('pagehide', saveProject);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProject(); });
 })();

@@ -72,7 +72,10 @@
 
       <aside class="gp-panel">
         <section class="gp-section">
-          <button id="gpAddBtn" type="button" class="ai-ref-pick gp-add"><span class="material-symbols-outlined">add_photo_alternate</span><span data-i18n="gpAddImages">Add images</span></button>
+          <div class="gp-add-row">
+            <button id="gpAddBtn" type="button" class="ai-ref-pick gp-add"><span class="material-symbols-outlined">add_photo_alternate</span><span data-i18n="gpAddImages">Add images</span></button>
+            <button id="gpTextBtn" type="button" class="ai-ref-pick gp-add"><span class="material-symbols-outlined">title</span><span data-i18n="gpAddText">Add text</span></button>
+          </div>
           <p class="ai-hint" data-i18n="gpAddHint">Or drop pictures anywhere on the page.</p>
           <input type="file" id="gpFile" accept="image/*" multiple hidden>
 
@@ -102,12 +105,44 @@
           <h2 class="gp-heading" data-i18n="layersTitle">Layers</h2>
           <ul id="gpLayers" class="gp-layers"></ul>
           <div id="gpInspector" class="gp-inspector" hidden>
+            <div id="gpTextBox" class="gp-textbox" hidden>
+              <textarea id="gpTextValue" class="ai-textarea gp-text-value" rows="2" maxlength="120" data-i18n-placeholder="gpTextPlaceholder" placeholder="Type your text…"></textarea>
+              <div class="gp-text-row">
+                <input type="color" id="gpTextColor" value="#ffffff">
+                <select id="gpTextFont">
+                  <option value="bold" data-i18n="gpFontBold">Bold</option>
+                  <option value="clean" data-i18n="gpFontClean">Clean</option>
+                  <option value="serif" data-i18n="gpFontSerif">Serif</option>
+                  <option value="hand" data-i18n="gpFontHand">Handwritten</option>
+                  <option value="mono" data-i18n="gpFontMono">Mono</option>
+                </select>
+                <label class="gp-check" for="gpTextOutline"><input type="checkbox" id="gpTextOutline" checked><span data-i18n="gpTextOutline">Outline</span></label>
+              </div>
+            </div>
             <label class="field-label" for="gpScale"><span data-i18n="scaleLabel">Scale</span><span class="field-value" id="gpScaleVal">100%</span></label>
             <input type="range" id="gpScale" min="10" max="300" value="100">
             <label class="field-label" for="gpRotate"><span data-i18n="rotateLabel">Rotate</span><span class="field-value" id="gpRotateVal">0°</span></label>
             <input type="range" id="gpRotate" min="-180" max="180" value="0">
             <label class="field-label" for="gpOpacity"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="gpOpacityVal">100%</span></label>
             <input type="range" id="gpOpacity" min="0" max="100" value="100">
+            <div class="gp-blend-row">
+              <select id="gpBlend" data-i18n-title="blendLabel" title="Blend">
+                <option value="normal" data-i18n="blend_normal">Normal</option>
+                <option value="multiply" data-i18n="blend_multiply">Multiply</option>
+                <option value="screen" data-i18n="blend_screen">Screen</option>
+                <option value="overlay" data-i18n="blend_overlay">Overlay</option>
+                <option value="soft-light" data-i18n="blend_soft_light">Soft light</option>
+                <option value="hard-light" data-i18n="blend_hard_light">Hard light</option>
+                <option value="darken" data-i18n="blend_darken">Darken</option>
+                <option value="lighten" data-i18n="blend_lighten">Lighten</option>
+                <option value="color-dodge" data-i18n="blend_color_dodge">Color dodge</option>
+                <option value="color-burn" data-i18n="blend_color_burn">Color burn</option>
+                <option value="difference" data-i18n="blend_difference">Difference</option>
+                <option value="exclusion" data-i18n="blend_exclusion">Exclusion</option>
+              </select>
+              <button id="gpFlipH" class="icon-btn" type="button" data-i18n-title="layerFlipHTitle" title="Flip horizontally"><span class="material-symbols-outlined">flip</span></button>
+              <button id="gpFlipV" class="icon-btn" type="button" data-i18n-title="layerFlipVTitle" title="Flip vertically"><span class="material-symbols-outlined flip-v">flip</span></button>
+            </div>
             <label class="field-label" for="gpMotion" data-i18n="gifLayersHeading">Motion for each layer</label>
             <div class="gp-motion-row">
               <select id="gpMotion"></select>
@@ -143,6 +178,7 @@
             <p class="gif-done-title" data-i18n="gifDoneTitle">Your GIF is ready.</p>
             <div class="gif-done-actions">
               <a id="gpDownload" class="gif-dl" download="project-aura.gif" href="#"><span class="material-symbols-outlined">download</span><span data-i18n="gifDownload">Download GIF</span></a>
+              <button id="gpPostBtn" type="button"><span class="material-symbols-outlined">public</span><span data-i18n="gpPost">Post to gallery</span></button>
               <button id="gpBackBtn" type="button" data-i18n="gifBack">Keep editing</button>
             </div>
           </div>
@@ -158,6 +194,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/toast.js"></script>

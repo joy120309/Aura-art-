@@ -6,7 +6,7 @@
 //   blend   optional blend mode, a canvas globalCompositeOperation name ("normal" = none)
 //   cfg     { motion, speed, strength }, the looping motion
 //   pivot   { x, y, box } from contentBox(): the middle of what it shows
-//   base    { dx, dy, scale, rot } where the user placed it (optional)
+//   base    { dx, dy, scale, rot, flipX, flipY } where the user placed it (optional)
 (() => {
   const W = 900;
   const H = 600;
@@ -105,15 +105,17 @@
     const base = layer.base || IDENTITY;
     const p = layer.pivot || { x: W / 2, y: H / 2 };
     const m = motionAt(layer.cfg || STILL, time, covers(layer));
+    const fx = base.flipX ? -1 : 1;     // mirrored around the picture's own middle
+    const fy = base.flipY ? -1 : 1;
     const build = (extraX) => {
       const M = new DOMMatrix();
       if (m.camera) {
         M.translateSelf(W / 2 + m.dx, H / 2 + m.dy).rotateSelf(m.rot * DEG).scaleSelf(m.scale).translateSelf(-W / 2, -H / 2);
-        M.translateSelf(p.x + base.dx, p.y + base.dy).rotateSelf(base.rot * DEG).scaleSelf(base.scale).translateSelf(-p.x, -p.y);
+        M.translateSelf(p.x + base.dx, p.y + base.dy).rotateSelf(base.rot * DEG).scaleSelf(base.scale * fx, base.scale * fy).translateSelf(-p.x, -p.y);
       } else {
         M.translateSelf(p.x + base.dx + m.dx + extraX, p.y + base.dy + m.dy)
           .rotateSelf((base.rot + m.rot) * DEG)
-          .scaleSelf(base.scale * m.scale)
+          .scaleSelf(base.scale * m.scale * fx, base.scale * m.scale * fy)
           .translateSelf(-p.x, -p.y);
       }
       return M;

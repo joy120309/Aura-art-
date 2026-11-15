@@ -91,6 +91,7 @@
 }
 .gp-section > .gp-heading:first-child { margin-top: 0; }
 .gp-add { height: 54px; }
+.gp-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gp-prompt { min-height: 64px; }
 .gp-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 0 2px; cursor: pointer; }
 .gp-switch-copy { font-size: 13px; font-weight: 500; color: var(--text); }
@@ -134,6 +135,19 @@
 .gp-inspector { margin-top: 10px; padding: 12px 14px 14px; border-radius: 14px; background: var(--bg-2); box-shadow: 0 0 0 1px var(--border-soft); }
 .gp-inspector .field-label { margin: 12px 0 8px; }
 .gp-inspector .field-label:first-child { margin-top: 0; }
+.gp-blend-row { display: flex; gap: 6px; margin-top: 12px; }
+.gp-blend-row select { flex: 1; min-width: 0; height: 32px; font-size: 12.5px; border-radius: 9px; }
+.gp-blend-row .icon-btn { flex: none; min-width: 32px; width: 32px; height: 32px; padding: 0; background: var(--fill); color: var(--text); border-radius: 9px; }
+.gp-blend-row .icon-btn:hover { background: var(--fill-hover); }
+.gp-blend-row .icon-btn.on { background: var(--accent-soft); color: var(--accent); }
+.gp-blend-row .flip-v { transform: rotate(90deg); }
+.gp-textbox { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+.gp-text-value { min-height: 56px; padding: 9px 12px; font-size: 14px; border-radius: 10px; }
+.gp-text-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.gp-text-row input[type="color"] { flex: none; width: 36px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+.gp-text-row select { flex: 1; min-width: 0; height: 32px; font-size: 12.5px; border-radius: 9px; }
+.gp-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap; }
+.gp-check input { margin: 0; accent-color: var(--accent); }
 .gp-motion-row { display: flex; gap: 6px; margin-bottom: 8px; }
 .gp-motion-row select { height: 32px; font-size: 12.5px; border-radius: 9px; }
 #gpMotion { flex: 1; min-width: 0; }
