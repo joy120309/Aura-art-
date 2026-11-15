@@ -1411,7 +1411,7 @@
   let userZoomed = false;
 
   function setZoom(z, manual = true) {
-    zoom = Math.min(3, Math.max(0.25, z));
+    zoom = Math.min(4, Math.max(0.1, z));
     if (manual) userZoomed = true;
     stage.style.transform = `scale(${zoom})`;
     // The wrapper takes the scaled size so the canvas stays centered (and
@@ -1445,6 +1445,57 @@
   window.addEventListener('resize', () => {
     if (!userZoomed) fitZoom();
   });
+
+  // Ctrl+wheel (or a trackpad pinch) zooms around the pointer; a plain wheel scrolls.
+  function zoomAt(z, clientX, clientY) {
+    const rect = sizer.getBoundingClientRect();
+    const cx = (clientX - rect.left) / zoom;       // the canvas point under the pointer
+    const cy = (clientY - rect.top) / zoom;
+    setZoom(z);
+    const after = sizer.getBoundingClientRect();
+    canvasScroll.scrollLeft += after.left + cx * zoom - clientX;
+    canvasScroll.scrollTop += after.top + cy * zoom - clientY;
+  }
+  canvasScroll.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoomAt(zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025)), e.clientX, e.clientY);
+  }, { passive: false });
+
+  // Hold Space (or use the middle button) and drag to move around a zoomed-in canvas.
+  let spaceDown = false;
+  let panning = null;
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement.tagName)) return;
+    e.preventDefault();
+    spaceDown = true;
+    canvasScroll.classList.add('can-pan');
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space') return;
+    spaceDown = false;
+    canvasScroll.classList.remove('can-pan');
+  });
+  canvasScroll.addEventListener('pointerdown', (e) => {
+    if (!spaceDown && e.button !== 1) return;
+    e.preventDefault();
+    e.stopPropagation();       // no stroke starts underneath
+    panning = { x: e.clientX, y: e.clientY, left: canvasScroll.scrollLeft, top: canvasScroll.scrollTop, id: e.pointerId };
+    try { canvasScroll.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    canvasScroll.classList.add('panning');
+  }, true);
+  canvasScroll.addEventListener('pointermove', (e) => {
+    if (!panning || e.pointerId !== panning.id) return;
+    canvasScroll.scrollLeft = panning.left - (e.clientX - panning.x);
+    canvasScroll.scrollTop = panning.top - (e.clientY - panning.y);
+  });
+  const endPan = (e) => {
+    if (!panning || e.pointerId !== panning.id) return;
+    panning = null;
+    canvasScroll.classList.remove('panning');
+  };
+  canvasScroll.addEventListener('pointerup', endPan);
+  canvasScroll.addEventListener('pointercancel', endPan);
 
   // ---- Drawing helpers ----
   function getPos(e) {
@@ -1893,6 +1944,90 @@
     renderTransform();
   }
 
+  // ---- Brush strokes ----
+  // A stroke is drawn at full strength on a canvas of its own (just above the active
+  // layer), shown at the brush's opacity, and only added to the layer when you let go.
+  // So the overlapping parts of one stroke never pile up into darker beads, a pen's
+  // pressure can vary the width, and the line curves smoothly through the samples.
+  let stroke = null;     // { canvas, ctx, layer, pts: [{ x, y, w }] }
+
+  // Pens report pressure; a mouse is treated as steady.
+  function strokeWidth(e) {
+    return e.pointerType === 'pen' && e.pressure > 0 ? brushSize * (0.2 + 0.8 * e.pressure) : brushSize;
+  }
+
+  function beginStroke(layer, pos, e) {
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    canvas.style.pointerEvents = 'none';
+    canvas.style.opacity = String((layer.opacity / 100) * (opacity / 100));
+    canvas.style.mixBlendMode = layer.blend === 'normal' ? '' : layer.blend;
+    if (!layer.visible) canvas.style.display = 'none';
+    stage.insertBefore(canvas, layer.canvas.nextSibling);
+    const sctx = canvas.getContext('2d');
+    sctx.lineCap = 'round';
+    sctx.lineJoin = 'round';
+    sctx.fillStyle = color;
+    sctx.strokeStyle = color;
+    const w = strokeWidth(e);
+    stroke = { canvas, ctx: sctx, layer, pts: [{ x: pos.x, y: pos.y, w }] };
+    sctx.beginPath();
+    sctx.arc(pos.x, pos.y, w / 2, 0, Math.PI * 2);
+    sctx.fill();
+  }
+
+  function extendStroke(e) {
+    if (!stroke) return;
+    // The browser batches fast pointer moves; the batch has the points in between.
+    const batch = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of batch.length ? batch : [e]) {
+      const p = getPos(ev);
+      const last = stroke.pts[stroke.pts.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) < 0.6) continue;      // ignore jitter
+      stroke.pts.push({ x: p.x, y: p.y, w: strokeWidth(ev) });
+      paintStroke();
+    }
+  }
+
+  // The newest piece: a curve from the middle of the last two samples to the middle of
+  // the next two, bending towards the sample between them (corners round off).
+  function paintStroke() {
+    const { ctx: c, pts } = stroke;
+    const n = pts.length;
+    if (n < 2) return;
+    const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+    const ctrl = pts[n - 2];
+    const from = n >= 3 ? mid(pts[n - 3], ctrl) : pts[0];
+    const to = mid(ctrl, pts[n - 1]);
+    c.lineWidth = ctrl.w;
+    c.beginPath();
+    c.moveTo(from.x, from.y);
+    c.quadraticCurveTo(ctrl.x, ctrl.y, to.x, to.y);
+    c.stroke();
+  }
+
+  // Finishes the line and lays the whole stroke onto its layer at the brush opacity.
+  function endStroke() {
+    const s = stroke;
+    if (!s) return;
+    stroke = null;
+    const n = s.pts.length;
+    if (n >= 2) {
+      const last = s.pts[n - 1], prev = s.pts[n - 2];
+      s.ctx.lineWidth = last.w;
+      s.ctx.beginPath();
+      s.ctx.moveTo((prev.x + last.x) / 2, (prev.y + last.y) / 2);
+      s.ctx.lineTo(last.x, last.y);
+      s.ctx.stroke();
+    }
+    const target = s.layer.ctx;
+    target.globalAlpha = opacity / 100;
+    target.drawImage(s.canvas, 0, 0);
+    target.globalAlpha = 1;
+    s.canvas.remove();
+  }
+
   // ---- Pointer events ----
   overlayCanvas.addEventListener('pointerdown', (e) => {
     const layer = getActiveLayer();
@@ -1923,7 +2058,7 @@
     isDrawing = true;
 
     if (currentTool === 'brush') {
-      drawDot(layer.ctx, pos.x, pos.y, false);
+      beginStroke(layer, pos, e);
     } else if (currentTool === 'eraser') {
       drawDot(layer.ctx, pos.x, pos.y, true);
     } else if (currentTool === 'fill') {
@@ -1954,8 +2089,10 @@
     const layer = getActiveLayer();
     if (!layer) return;
 
-    if (currentTool === 'brush' || currentTool === 'eraser') {
-      drawLineSeg(layer.ctx, lastX, lastY, pos.x, pos.y, currentTool === 'eraser');
+    if (currentTool === 'brush') {
+      extendStroke(e);
+    } else if (currentTool === 'eraser') {
+      drawLineSeg(layer.ctx, lastX, lastY, pos.x, pos.y, true);
       lastX = pos.x; lastY = pos.y;
     } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
       clearOverlay();
@@ -1965,10 +2102,11 @@
     }
   });
 
-  window.addEventListener('pointerup', (e) => {
+  function finishPointer(e) {
     if (!isDrawing) return;
     isDrawing = false;
     overlayCanvas.classList.remove('dragging');
+    endStroke();          // a brush stroke is laid down even if the tool was switched mid-stroke
     if (currentTool === 'move') {
       finishTransformGesture();
       return;
@@ -1982,7 +2120,9 @@
       drawShape(layer.ctx, currentTool, startX, startY, pos.x, pos.y);
     }
     scheduleAutoSave();
-  });
+  }
+  window.addEventListener('pointerup', finishPointer);
+  window.addEventListener('pointercancel', finishPointer);
 
   // ---- Keyboard shortcuts ----
   const toolKeys = { b: 'brush', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', g: 'fill', i: 'eyedropper', t: 'text', v: 'move' };
