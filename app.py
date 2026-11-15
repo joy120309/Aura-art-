@@ -228,6 +228,14 @@ THEME_LABELS = {
     "pixel_art": "retro pixel art",
     "3d_render": "a clean, modern 3D rendered illustration",
     "pop_art": "a bold pop-art illustration",
+    "collage": "a modern collage artwork (not a painting): the picture is built from "
+    "distinct overlapping cut-out pieces, each with its own crisp scissor-cut or "
+    "hand-torn edge and a thin shadow on the layer below. Combine torn colored paper, "
+    "patterned and marbled paper, halftone-dot prints and kraft cardboard with flat "
+    "bold color shapes and soft pastel gradient swooshes, and use vintage "
+    "black-and-white photographic cut-outs for some of the elements. Hand-painted "
+    "marks like dots, stripes and spirals, visible paper grain; surreal, graphic and "
+    "handmade, like contemporary gallery collage art",
     "fantasy": "epic fantasy concept art",
     "cyberpunk": "a neon-lit cyberpunk illustration",
     "minimalist": "a clean, minimalist flat illustration",
