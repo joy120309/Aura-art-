@@ -31,6 +31,11 @@
   let undoStack = [];
   let redoStack = [];
 
+  // The Move tool's current session (see "Move tool" below), and the drag in progress.
+  let xform = null;
+  let xdrag = null;
+  let inTransformGesture = false;
+
   const moodPalettes = {
     calm: ['#a8dadc', '#c9e4de', '#f1faee', '#457b9d', '#e0fbfc'],
     energetic: ['#ff6b35', '#f7c548', '#d7263d', '#ff9f1c', '#fff275'],
@@ -43,12 +48,32 @@
     return layers.find(l => l.id === activeLayerId) || null;
   }
 
+  // ---- Layers ----
+  // Blend modes have the same names in CSS (mix-blend-mode) and on the canvas
+  // (globalCompositeOperation); "normal" is the one that differs.
+  const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
+    'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'];
+  const blendOp = (mode) => (mode && mode !== 'normal' ? mode : 'source-over');
+  const blendOf = (mode) => (BLEND_MODES.includes(mode) ? mode : 'normal');
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
   // Only a layer the user just added slides into the list; restoring a saved
   // drawing shouldn't animate every row.
   let animateNewLayer = false;
   let enterLayerId = null;
 
-  function createLayer(name, fillWhite) {
+  const lockedToast = () => window.showToast(t('layerLockedMsg'), '');
+
+  const layerProps = document.getElementById('layerProps');
+  const layerBlend = document.getElementById('layerBlend');
+  const layerOpacity = document.getElementById('layerOpacity');
+  const layerOpacityVal = document.getElementById('layerOpacityVal');
+  const layerLockBtn = document.getElementById('layerLockBtn');
+  const layerUpBtn = document.getElementById('layerUpBtn');
+  const layerDownBtn = document.getElementById('layerDownBtn');
+  const layerMergeBtn = document.getElementById('layerMergeBtn');
+
+  function makeLayer(name, fillWhite) {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
@@ -58,33 +83,238 @@
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
     layerCounter++;
-    const id = 'layer-' + layerCounter;
-    const layer = { id, name: name || `${t('layer')} ${layerCounter}`, canvas, ctx, visible: true, opacity: 100 };
+    return {
+      id: 'layer-' + layerCounter,
+      name: name || `${t('layer')} ${layerCounter}`,
+      canvas,
+      ctx,
+      visible: true,
+      opacity: 100,
+      blend: 'normal',
+      locked: false,
+      // The white sheet: erasing or clearing it paints white instead of cutting holes.
+      paper: !!fillWhite
+    };
+  }
+
+  // Puts the canvases in the stage in layer order.
+  function syncStageOrder() {
+    layers.forEach(l => stage.insertBefore(l.canvas, overlayCanvas));
+  }
+
+  // Adds a layer on top and makes it the active one (not part of the undo history).
+  function createLayer(name, fillWhite) {
+    const layer = makeLayer(name, fillWhite);
     layers.push(layer);
-    stage.insertBefore(canvas, overlayCanvas);
-    activeLayerId = id;
-    if (animateNewLayer) enterLayerId = id;
+    stage.insertBefore(layer.canvas, overlayCanvas);
+    activeLayerId = layer.id;
+    if (animateNewLayer) enterLayerId = layer.id;
     renderLayersList();
+    return layer;
+  }
+
+  function afterLayersChanged() {
+    renderLayersList();
+    scheduleAutoSave();
+  }
+
+  function selectLayer(id) {
+    if (activeLayerId === id) return;
+    activeLayerId = id;
+    renderLayersList();
+  }
+
+  // The user's own "add a layer": same as createLayer, but undoable.
+  function addLayerRecorded(name) {
+    const previous = activeLayerId;
+    animateNewLayer = true;
+    const layer = createLayer(name);
+    animateNewLayer = false;
+    pushCommand({
+      undo() {
+        const i = layers.indexOf(layer);
+        if (i >= 0) layers.splice(i, 1);
+        layer.canvas.remove();
+        activeLayerId = layers.some(l => l.id === previous) ? previous : layers[layers.length - 1].id;
+        afterLayersChanged();
+      },
+      redo() {
+        layers.push(layer);
+        syncStageOrder();
+        activeLayerId = layer.id;
+        afterLayersChanged();
+      }
+    });
     return layer;
   }
 
   function deleteLayer(id) {
     const idx = layers.findIndex(l => l.id === id);
     if (idx === -1) return;
-    layers[idx].canvas.remove();
+    const layer = layers[idx];
     layers.splice(idx, 1);
-    if (layers.length === 0) {
-      createLayer(t('background'), true);
-    } else if (activeLayerId === id) {
-      activeLayerId = layers[layers.length - 1].id;
-    }
+    layer.canvas.remove();
+    // A drawing always has at least one layer.
+    let fresh = null;
+    if (!layers.length) fresh = createLayer(t('background'), true);
+    else if (activeLayerId === id) activeLayerId = layers[Math.min(idx, layers.length - 1)].id;
+    afterLayersChanged();
+    pushCommand({
+      undo() {
+        if (fresh) {
+          const i = layers.indexOf(fresh);
+          if (i >= 0) layers.splice(i, 1);
+          fresh.canvas.remove();
+        }
+        layers.splice(Math.min(idx, layers.length), 0, layer);
+        syncStageOrder();
+        activeLayerId = layer.id;
+        afterLayersChanged();
+      },
+      redo() {
+        const i = layers.indexOf(layer);
+        if (i >= 0) layers.splice(i, 1);
+        layer.canvas.remove();
+        if (fresh) {
+          layers.push(fresh);
+          syncStageOrder();
+          activeLayerId = fresh.id;
+        } else {
+          activeLayerId = layers[Math.min(idx, layers.length - 1)].id;
+        }
+        afterLayersChanged();
+      }
+    });
+  }
+
+  function reorderLayers(newOrder) {
+    const oldOrder = layers.slice();
+    if (newOrder.length !== oldOrder.length || newOrder.every((l, i) => l === oldOrder[i])) return;
+    const apply = (order) => {
+      layers = order.slice();
+      syncStageOrder();
+      afterLayersChanged();
+    };
+    apply(newOrder);
+    pushCommand({ undo: () => apply(oldOrder), redo: () => apply(newOrder) });
+  }
+
+  function moveLayerBy(id, delta) {
+    const idx = layers.findIndex(l => l.id === id);
+    const to = idx + delta;
+    if (idx < 0 || to < 0 || to >= layers.length) return;
+    const order = layers.slice();
+    const [layer] = order.splice(idx, 1);
+    order.splice(to, 0, layer);
+    reorderLayers(order);
+  }
+
+  function duplicateLayer(id) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx === -1) return;
+    const source = layers[idx];
+    const copy = makeLayer(`${source.name} ${t('layerCopySuffix')}`.slice(0, 40));
+    copy.ctx.drawImage(source.canvas, 0, 0);
+    copy.opacity = source.opacity;
+    copy.blend = source.blend;
+    copy.visible = source.visible;
+    const insert = () => {
+      layers.splice(Math.min(idx + 1, layers.length), 0, copy);
+      syncStageOrder();
+      activeLayerId = copy.id;
+      afterLayersChanged();
+    };
+    enterLayerId = copy.id;
+    insert();
+    pushCommand({
+      undo() {
+        const i = layers.indexOf(copy);
+        if (i >= 0) layers.splice(i, 1);
+        copy.canvas.remove();
+        activeLayerId = source.id;
+        afterLayersChanged();
+      },
+      redo: insert
+    });
+  }
+
+  // Paints a layer onto the one below it (with its opacity and blend mode) and removes it.
+  function mergeDown(id) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx === -1) return;
+    if (idx === 0) { window.showToast(t('mergeNoLower'), ''); return; }
+    const upper = layers[idx];
+    const lower = layers[idx - 1];
+    if (lower.locked) { window.showToast(t('mergeLowerLocked'), ''); return; }
+    const lowerBefore = snapshotOf(lower);
+    const apply = () => {
+      xform = null;
+      if (upper.visible) {
+        lower.ctx.globalAlpha = upper.opacity / 100;
+        lower.ctx.globalCompositeOperation = blendOp(upper.blend);
+        lower.ctx.drawImage(upper.canvas, 0, 0);
+        lower.ctx.globalAlpha = 1;
+        lower.ctx.globalCompositeOperation = 'source-over';
+      }
+      const i = layers.indexOf(upper);
+      if (i >= 0) layers.splice(i, 1);
+      upper.canvas.remove();
+      activeLayerId = lower.id;
+      afterLayersChanged();
+    };
+    apply();
+    pushCommand({
+      undo() {
+        xform = null;
+        lower.ctx.putImageData(lowerBefore.imageData, 0, 0);
+        layers.splice(Math.min(idx, layers.length), 0, upper);
+        syncStageOrder();
+        activeLayerId = upper.id;
+        afterLayersChanged();
+      },
+      redo: apply
+    });
+  }
+
+  // Mirrors a layer's picture around its own middle.
+  function flipLayer(layer, horizontal) {
+    if (!layer) return;
+    if (layer.locked) { lockedToast(); return; }
+    const box = contentBox(layer);
+    if (!box) return;
+    saveUndoSnapshot(layer);
+    const copy = snapshotCanvas(layer);
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    repaintLayer(layer, (ctx) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(horizontal ? -1 : 1, horizontal ? 1 : -1);
+      ctx.drawImage(copy, -cx, -cy);
+      ctx.restore();
+    });
     renderLayersList();
+    scheduleAutoSave();
+  }
+
+  // Changes one setting of a layer (name, visibility, lock, blend mode) and records it.
+  function setLayerProp(layer, prop, value) {
+    const from = layer[prop];
+    if (from === value) return;
+    const apply = (v) => {
+      layer[prop] = v;
+      renderLayersList();
+      scheduleAutoSave();
+    };
+    apply(value);
+    pushCommand({ undo: () => apply(from), redo: () => apply(value) });
   }
 
   function applyLayerStyles() {
     layers.forEach(l => {
       l.canvas.style.display = l.visible ? 'block' : 'none';
       l.canvas.style.opacity = String(l.opacity / 100);
+      l.canvas.style.mixBlendMode = l.blend === 'normal' ? '' : l.blend;
     });
   }
 
@@ -100,20 +330,25 @@
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i];
       const li = document.createElement('li');
-      li.className = 'layer-item' + (layer.id === activeLayerId ? ' active' : '') + (layer.id === enterLayerId ? ' enter' : '');
+      li.className = 'layer-item'
+        + (layer.id === activeLayerId ? ' active' : '')
+        + (layer.id === enterLayerId ? ' enter' : '')
+        + (layer.locked ? ' locked' : '')
+        + (layer.visible ? '' : ' off');
       li.dataset.id = layer.id;
       li.innerHTML = `
         <input type="checkbox" class="vis-toggle" ${layer.visible ? 'checked' : ''} title="${t('layerVisTitle')}">
         <canvas class="layer-thumb" width="88" height="60"></canvas>
         <span class="layer-name" title="${t('layerNameTitle')}">${escapeHtml(layer.name)}</span>
-        <button class="del-layer" title="${t('deleteLayerTitle')}">✕</button>
-        <input type="range" class="layer-opacity" min="0" max="100" value="${layer.opacity}">
+        <button type="button" class="lock-toggle" title="${layer.locked ? t('layerUnlock') : t('layerLock')}"><span class="material-symbols-outlined">${layer.locked ? 'lock' : 'lock_open'}</span></button>
+        <span class="layer-grip material-symbols-outlined" title="${t('layerDragTitle')}">drag_indicator</span>
       `;
       layersList.appendChild(li);
     }
     enterLayerId = null;
     refreshThumbs();
-    syncRangeFills(layersList);
+    syncLayerProps();
+    syncTransformUI();
   }
 
   function refreshThumbs() {
@@ -125,6 +360,24 @@
       tctx.clearRect(0, 0, thumb.width, thumb.height);
       tctx.drawImage(layer.canvas, 0, 0, thumb.width, thumb.height);
     });
+  }
+
+  // The settings of the active layer, under the list.
+  function syncLayerProps() {
+    const layer = getActiveLayer();
+    layerProps.classList.toggle('disabled', !layer);
+    if (!layer) return;
+    const idx = layers.indexOf(layer);
+    layerBlend.value = layer.blend;
+    layerOpacity.value = layer.opacity;
+    layerOpacityVal.textContent = layer.opacity + '%';
+    syncRange(layerOpacity);
+    layerLockBtn.classList.toggle('on', layer.locked);
+    layerLockBtn.title = layer.locked ? t('layerUnlock') : t('layerLock');
+    layerLockBtn.querySelector('.material-symbols-outlined').textContent = layer.locked ? 'lock' : 'lock_open';
+    layerUpBtn.disabled = idx >= layers.length - 1;
+    layerDownBtn.disabled = idx <= 0;
+    layerMergeBtn.disabled = idx <= 0;
   }
 
   // Sliders show their filled portion via a --fill custom property (WebKit has
@@ -141,63 +394,174 @@
     if (e.target instanceof HTMLInputElement && e.target.type === 'range') syncRange(e.target);
   });
 
+  // A drag that just ended shouldn't also count as a click on whichever row it ended over.
+  let justDragged = false;
+
   layersList.addEventListener('click', (e) => {
+    if (justDragged) return;
     const li = e.target.closest('.layer-item');
     if (!li) return;
-    const id = li.dataset.id;
-    if (e.target.classList.contains('del-layer')) {
-      deleteLayer(id);
-      scheduleAutoSave();
-      return;
-    }
-    if (e.target.classList.contains('vis-toggle')) {
-      const layer = layers.find(l => l.id === id);
-      layer.visible = e.target.checked;
-      applyLayerStyles();
-      scheduleAutoSave();
-      return;
-    }
-    if (!e.target.classList.contains('layer-opacity')) {
-      activeLayerId = id;
-      renderLayersList();
-    }
-  });
-
-  layersList.addEventListener('input', (e) => {
-    if (e.target.classList.contains('layer-opacity')) {
-      const li = e.target.closest('.layer-item');
-      const layer = layers.find(l => l.id === li.dataset.id);
-      layer.opacity = +e.target.value;
-      applyLayerStyles();
-      scheduleAutoSave();
-    }
-  });
-
-  layersList.addEventListener('dblclick', (e) => {
-    if (!e.target.classList.contains('layer-name')) return;
-    const li = e.target.closest('.layer-item');
     const layer = layers.find(l => l.id === li.dataset.id);
-    const name = prompt(t('renameLayerPrompt'), layer.name);
-    if (name) {
-      layer.name = name;
+    if (!layer) return;
+    if (e.target.closest('.vis-toggle')) {
+      setLayerProp(layer, 'visible', e.target.closest('.vis-toggle').checked);
+      return;
+    }
+    if (e.target.closest('.lock-toggle')) {
+      setLayerProp(layer, 'locked', !layer.locked);
+      return;
+    }
+    if (e.target.closest('.layer-rename')) return;
+    selectLayer(layer.id);
+  });
+
+  // Double-click a name to rename the layer right in the list.
+  layersList.addEventListener('dblclick', (e) => {
+    const nameEl = e.target.closest('.layer-name');
+    if (!nameEl) return;
+    const layer = layers.find(l => l.id === nameEl.closest('.layer-item').dataset.id);
+    if (!layer) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'layer-rename';
+    input.value = layer.name;
+    input.maxLength = 40;
+    nameEl.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const finish = (commit) => {
+      if (finished) return;
+      finished = true;
+      const name = input.value.trim().slice(0, 40);
+      if (commit && name && name !== layer.name) setLayerProp(layer, 'name', name);
+      else renderLayersList();
+    };
+    input.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') finish(true);
+      else if (ev.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+  });
+
+  // Drag a row (or its grip) to reorder: a line shows where the layer will land.
+  let layerDrag = null;
+
+  layersList.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const li = e.target.closest('.layer-item');
+    if (!li || e.target.closest('.vis-toggle, .lock-toggle, .layer-rename')) return;
+    const onGrip = !!e.target.closest('.layer-grip');
+    if (e.pointerType === 'touch' && !onGrip) return;   // touch scrolls the list instead
+    layerDrag = { id: li.dataset.id, li, startY: e.clientY, pointerId: e.pointerId, active: false, before: null };
+    if (onGrip) beginLayerDrag();
+  });
+
+  function beginLayerDrag() {
+    layerDrag.active = true;
+    layerDrag.li.classList.add('drag-src');
+    layersList.classList.add('reordering');
+  }
+
+  function updateLayerDrop(y) {
+    const rows = Array.from(layersList.querySelectorAll('.layer-item')).filter(r => r !== layerDrag.li);
+    layersList.querySelectorAll('.drop-before').forEach(r => r.classList.remove('drop-before'));
+    layersList.classList.remove('drop-end');
+    layerDrag.before = rows.find(r => {
+      const box = r.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    }) || null;
+    if (layerDrag.before) layerDrag.before.classList.add('drop-before');
+    else layersList.classList.add('drop-end');
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (!layerDrag || e.pointerId !== layerDrag.pointerId) return;
+    if (!layerDrag.active) {
+      if (Math.abs(e.clientY - layerDrag.startY) < 5) return;
+      beginLayerDrag();
+    }
+    updateLayerDrop(e.clientY);
+  });
+
+  function endLayerDrag(e, cancelled) {
+    if (!layerDrag || e.pointerId !== layerDrag.pointerId) return;
+    const drag = layerDrag;
+    layerDrag = null;
+    layersList.classList.remove('reordering', 'drop-end');
+    layersList.querySelectorAll('.drop-before').forEach(r => r.classList.remove('drop-before'));
+    drag.li.classList.remove('drag-src');
+    if (!drag.active) return;
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 0);
+    if (cancelled) return;
+    // The list shows the top layer first, so build the new order top-down and flip it.
+    const ids = Array.from(layersList.querySelectorAll('.layer-item')).map(r => r.dataset.id).filter(id => id !== drag.id);
+    const at = drag.before ? ids.indexOf(drag.before.dataset.id) : ids.length;
+    ids.splice(at, 0, drag.id);
+    const byId = new Map(layers.map(l => [l.id, l]));
+    reorderLayers(ids.map(id => byId.get(id)).reverse());
+  }
+  window.addEventListener('pointerup', (e) => endLayerDrag(e, false));
+  window.addEventListener('pointercancel', (e) => endLayerDrag(e, true));
+
+  // ---- Settings of the active layer ----
+  layerBlend.addEventListener('change', () => {
+    const layer = getActiveLayer();
+    if (layer) setLayerProp(layer, 'blend', blendOf(layerBlend.value));
+    layerBlend.blur();   // so the tool shortcuts keep working
+  });
+
+  let opacityGesture = null;   // { layer, from } while the slider is being dragged
+  layerOpacity.addEventListener('input', () => {
+    const layer = getActiveLayer();
+    if (!layer) return;
+    if (!opacityGesture || opacityGesture.layer !== layer) opacityGesture = { layer, from: layer.opacity };
+    layer.opacity = +layerOpacity.value;
+    layerOpacityVal.textContent = layer.opacity + '%';
+    applyLayerStyles();
+  });
+  layerOpacity.addEventListener('change', () => {
+    const gesture = opacityGesture;
+    opacityGesture = null;
+    if (!gesture || gesture.layer.opacity === gesture.from) return;
+    const { layer, from } = gesture;
+    const to = layer.opacity;
+    const apply = (v) => {
+      layer.opacity = v;
       renderLayersList();
       scheduleAutoSave();
-    }
+    };
+    pushCommand({ undo: () => apply(from), redo: () => apply(to) });
+    scheduleAutoSave();
+    layerOpacity.blur();
   });
+
+  layerLockBtn.addEventListener('click', () => {
+    const layer = getActiveLayer();
+    if (layer) setLayerProp(layer, 'locked', !layer.locked);
+  });
+  layerUpBtn.addEventListener('click', () => { const l = getActiveLayer(); if (l) moveLayerBy(l.id, 1); });
+  layerDownBtn.addEventListener('click', () => { const l = getActiveLayer(); if (l) moveLayerBy(l.id, -1); });
+  document.getElementById('layerDupBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) duplicateLayer(l.id); });
+  layerMergeBtn.addEventListener('click', () => { const l = getActiveLayer(); if (l) mergeDown(l.id); });
+  document.getElementById('layerFlipHBtn').addEventListener('click', () => flipLayer(getActiveLayer(), true));
+  document.getElementById('layerFlipVBtn').addEventListener('click', () => flipLayer(getActiveLayer(), false));
+  document.getElementById('layerDelBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) deleteLayer(l.id); });
 
   document.getElementById('addLayerBtn').addEventListener('click', () => {
-    animateNewLayer = true;
-    createLayer();
-    animateNewLayer = false;
+    addLayerRecorded();
     scheduleAutoSave();
   });
+
 
   // ---- Add pictures as layers (button, drag-and-drop) ----
   const addImageFile = document.getElementById('addImageFile');
 
   // True while the canvas is just the untouched white sheet.
   function isBlankBase() {
-    if (layers.length !== 1) return false;
+    if (layers.length !== 1 || !layers[0].paper) return false;
     const { data } = layers[0].ctx.getImageData(0, 0, WIDTH, HEIGHT);
     for (let i = 0; i < data.length; i += 4) {
       if (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250 || data[i + 3] < 250) return false;
@@ -215,7 +579,7 @@
         // The first picture on a blank canvas fills it; later ones land smaller, so
         // the layers underneath stay visible and the picture can be moved and resized.
         const room = isBlankBase() ? 1 : 0.7;
-        const layer = createLayer((file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || undefined);
+        const layer = addLayerRecorded((file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || undefined);
         const fit = Math.min((WIDTH * room) / img.naturalWidth, (HEIGHT * room) / img.naturalHeight);
         const w = img.naturalWidth * fit;
         const h = img.naturalHeight * fit;
@@ -248,43 +612,61 @@
   });
 
   // ---- Undo / Redo ----
+  // The history holds two kinds of entries: a layer's pixels from before an edit
+  // ({layerId, imageData}), and commands that undo and redo a change to the layer
+  // stack or to a layer's settings ({undo, redo}).
+  const HISTORY_LIMIT = 30;
+
   function snapshotOf(layer) {
     return { layerId: layer.id, imageData: layer.ctx.getImageData(0, 0, WIDTH, HEIGHT) };
   }
 
-  function saveUndoSnapshot(layer) {
-    undoStack.push(snapshotOf(layer));
-    if (undoStack.length > 25) undoStack.shift();
+  function pushCommand(entry) {
+    undoStack.push(entry);
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
     redoStack = [];
   }
 
-  function undo() {
-    // Skip past snapshots for layers that were since deleted, instead of
-    // silently consuming an undo press and doing nothing.
-    while (undoStack.length) {
-      const snap = undoStack.pop();
-      const layer = layers.find(l => l.id === snap.layerId);
-      if (layer) {
-        redoStack.push(snapshotOf(layer));
-        layer.ctx.putImageData(snap.imageData, 0, 0);
-        refreshThumbs();
-        return;
+  // Call this just before changing a layer's pixels.
+  function saveUndoSnapshot(layer) {
+    // Anything but the Move tool's own drags ends its session with the layer.
+    if (xform && xform.layer === layer && !inTransformGesture) xform = null;
+    pushCommand(snapshotOf(layer));
+  }
+
+  // Moves one entry from one stack to the other, applying it on the way.
+  function stepHistory(from, to, direction) {
+    // Skip past pixel entries for layers that no longer exist, instead of
+    // silently consuming a press and doing nothing.
+    while (from.length) {
+      const entry = from.pop();
+      if (entry.undo) {
+        entry[direction]();
+        to.push(entry);
+        return true;
       }
+      const layer = layers.find(l => l.id === entry.layerId);
+      if (layer) {
+        to.push(snapshotOf(layer));
+        layer.ctx.putImageData(entry.imageData, 0, 0);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function stepAndRefresh(from, to, direction) {
+    xform = null;
+    if (stepHistory(from, to, direction)) {
+      renderLayersList();
+      scheduleAutoSave();
+    } else {
+      syncTransformUI();
     }
   }
 
-  function redo() {
-    while (redoStack.length) {
-      const snap = redoStack.pop();
-      const layer = layers.find(l => l.id === snap.layerId);
-      if (layer) {
-        undoStack.push(snapshotOf(layer));
-        layer.ctx.putImageData(snap.imageData, 0, 0);
-        refreshThumbs();
-        return;
-      }
-    }
-  }
+  function undo() { stepAndRefresh(undoStack, redoStack, 'undo'); }
+  function redo() { stepAndRefresh(redoStack, undoStack, 'redo'); }
 
   document.getElementById('undoBtn').addEventListener('click', undo);
   document.getElementById('redoBtn').addEventListener('click', redo);
@@ -292,26 +674,30 @@
   document.getElementById('clearBtn').addEventListener('click', () => {
     const layer = getActiveLayer();
     if (!layer) return;
+    if (layer.locked) { lockedToast(); return; }
     if (!confirm(t('confirmClearLayer'))) return;
     saveUndoSnapshot(layer);
     layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
-    if (layers[0] && layers[0].id === layer.id) {
+    if (layer.paper) {
       layer.ctx.fillStyle = '#ffffff';
       layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
+    renderLayersList();
     scheduleAutoSave();
   });
 
   document.getElementById('clearAllBtn').addEventListener('click', () => {
     if (!confirm(t('confirmClearAll'))) return;
-    layers.forEach((layer, idx) => {
+    layers.forEach((layer) => {
+      if (layer.locked) return;
       saveUndoSnapshot(layer);
       layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      if (idx === 0) {
+      if (layer.paper) {
         layer.ctx.fillStyle = '#ffffff';
         layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
     });
+    renderLayersList();
     scheduleAutoSave();
   });
 
@@ -325,9 +711,11 @@
     layers.forEach(l => {
       if (!l.visible) return;
       tctx.globalAlpha = l.opacity / 100;
+      tctx.globalCompositeOperation = blendOp(l.blend);
       tctx.drawImage(l.canvas, 0, 0);
     });
     tctx.globalAlpha = 1;
+    tctx.globalCompositeOperation = 'source-over';
     return temp;
   }
 
@@ -416,7 +804,7 @@
           const fileRef = storage.ref(`drawings/${user.uid}/layer_${i}.png`);
           await fileRef.put(blob, { contentType: 'image/png' });
           const imageUrl = await fileRef.getDownloadURL();
-          layerMeta.push({ name: layer.name, visible: layer.visible, opacity: layer.opacity, imageUrl });
+          layerMeta.push({ name: layer.name, visible: layer.visible, opacity: layer.opacity, blend: layer.blend, locked: layer.locked, paper: layer.paper, imageUrl });
         }
 
         await firebase.firestore().collection('savedDrawings').doc(user.uid).set({
@@ -466,8 +854,11 @@
       layers.forEach(l => l.canvas.remove());
       layers = [];
 
-      for (const layerData of data.layers) {
+      for (const [i, layerData] of data.layers.entries()) {
         const layer = createLayer(layerData.name);
+        layer.paper = typeof layerData.paper === 'boolean' ? layerData.paper : i === 0;
+        layer.blend = blendOf(layerData.blend);
+        layer.locked = !!layerData.locked;
         layer.visible = layerData.visible !== false;
         layer.opacity = typeof layerData.opacity === 'number' ? layerData.opacity : 100;
         await new Promise((resolve) => {
@@ -481,6 +872,8 @@
           img.src = layerData.imageUrl;
         });
       }
+      undoStack = [];
+      redoStack = [];
       renderLayersList();
       return true;
     } catch (err) {
@@ -642,7 +1035,7 @@
     fill: ['color', 'opacity'],
     eyedropper: ['color'],
     text: ['text', 'color', 'size', 'opacity'],
-    move: ['scale']
+    move: ['movehint', 'scale', 'rotate']
   };
   const toolPanelTitle = document.getElementById('toolPanelTitle');
   const optEls = document.querySelectorAll('.opts .opt');
@@ -681,6 +1074,10 @@
     stage.dataset.tool = tool;
     toolButtons.forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
     updateToolPanel(tool);
+    overlayCanvas.style.cursor = '';
+    xdrag = null;
+    if (tool !== 'move') clearOverlay();
+    syncTransformUI();
   }
 
   toolButtons.forEach(btn => {
@@ -776,6 +1173,7 @@
     sizer.style.width = Math.round(WIDTH * zoom) + 'px';
     sizer.style.height = Math.round(HEIGHT * zoom) + 'px';
     document.getElementById('zoomVal').textContent = Math.round(zoom * 100) + '%';
+    if (xform) drawTransformHandles();
   }
 
   // Largest zoom (capped at 100%) at which the whole canvas fits the window.
@@ -815,7 +1213,8 @@
     // On the bottom (background) layer, erasing should reveal white paper —
     // punching a transparent hole there would show the checkerboard. This
     // matches what Clear does for that layer.
-    const paintsWhite = isEraser && layers[0] && layers[0].ctx === ctx;
+    const owner = layers.find(l => l.ctx === ctx);
+    const paintsWhite = isEraser && !!owner && owner.paper;
     const cuts = isEraser && !paintsWhite;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -929,16 +1328,26 @@
     ctx.putImageData(imgData, 0, 0);
   }
 
-  function pickColor(ctx, x, y) {
+  // Picks what you see (all the visible layers together), not just the active layer.
+  function pickColor(x, y) {
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
-    const pixel = ctx.getImageData(x, y, 1, 1).data;
+    const pixel = getFlattenedCanvas().getContext('2d').getImageData(x, y, 1, 1).data;
     const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
     setColor(hex);
   }
 
-  // ---- Move tool: drag the active layer's picture around, or scale it ----
-  let moveState = null;    // { snapshot, startX, startY } while dragging
-  let scaleState = null;   // { layer, snapshot, cx, cy } while the Scale slider is held
+  // ---- Move tool: move, resize and rotate the active layer's picture ----
+  // The tool keeps one "session" per layer: the layer's pixels from when the session
+  // began (src) and how they are placed now. Every drag redraws from src, so resizing
+  // back and forth never blurs the picture. The session ends, and the picture simply
+  // stays as it looks, when you switch layer or tool or edit the layer some other way.
+  const DEG = Math.PI / 180;
+  const ROT_OFFSET = 28;    // screen pixels between the top edge and the rotate handle
+  const HANDLES = [
+    { hx: -1, hy: -1 }, { hx: 1, hy: -1 }, { hx: 1, hy: 1 }, { hx: -1, hy: 1 },   // corners
+    { hx: 0, hy: -1 }, { hx: 1, hy: 0 }, { hx: 0, hy: 1 }, { hx: -1, hy: 0 }     // edges
+  ];
+  const ROTATE_CURSOR = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M17.5 8A7 7 0 1 0 19 12' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M17.5 8A7 7 0 1 0 19 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M20 4v5h-5' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 4v5h-5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") 12 12, crosshair";
 
   function snapshotCanvas(layer) {
     const copy = document.createElement('canvas');
@@ -948,18 +1357,18 @@
     return copy;
   }
 
-  // Redraws a layer from `draw`; the base layer stays a solid white sheet.
+  // Redraws a layer from `draw`; the white sheet stays a solid white sheet.
   function repaintLayer(layer, draw) {
     layer.ctx.clearRect(0, 0, WIDTH, HEIGHT);
-    if (layers[0] && layers[0].id === layer.id) {
+    if (layer.paper) {
       layer.ctx.fillStyle = '#ffffff';
       layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
     draw(layer.ctx);
   }
 
-  // The middle of what a layer actually shows (its transparent margins don't count).
-  function contentCenter(layer) {
+  // The box around what a layer shows (transparent margins don't count); null if it is empty.
+  function contentBox(layer) {
     const { data } = layer.ctx.getImageData(0, 0, WIDTH, HEIGHT);
     let minX = WIDTH, minY = HEIGHT, maxX = -1, maxY = -1;
     for (let y = 0, i = 3; y < HEIGHT; y++) {
@@ -972,58 +1381,295 @@
         }
       }
     }
-    return maxX < 0 ? { x: WIDTH / 2, y: HEIGHT / 2 } : { x: (minX + maxX + 1) / 2, y: (minY + maxY + 1) / 2 };
+    return maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
   }
 
   const scaleSlider = document.getElementById('scaleSlider');
   const scaleVal = document.getElementById('scaleVal');
-  scaleSlider.addEventListener('input', () => {
-    const layer = getActiveLayer();
-    if (!layer) return;
-    const pct = +scaleSlider.value;
-    scaleVal.textContent = pct + '%';
-    if (!scaleState || scaleState.layer !== layer) {
-      saveUndoSnapshot(layer);
-      const center = contentCenter(layer);
-      scaleState = { layer, snapshot: snapshotCanvas(layer), cx: center.x, cy: center.y };
-    }
-    const s = pct / 100;
-    repaintLayer(layer, (ctx) => {
+  const rotateSlider = document.getElementById('rotateSlider');
+  const rotateVal = document.getElementById('rotateVal');
+
+  function newTransform(layer) {
+    const box = contentBox(layer);
+    if (!box) return { layer, empty: true };
+    return {
+      layer, empty: false, src: snapshotCanvas(layer), box,
+      px: box.x + box.w / 2, py: box.y + box.h / 2,      // the pivot: middle of the picture
+      tx: 0, ty: 0, sx: 1, sy: 1, rot: 0
+    };
+  }
+
+  // A point in the picture (relative to its pivot) -> canvas coordinates, and back.
+  function xPoint(x, lx, ly) {
+    const c = Math.cos(x.rot), s = Math.sin(x.rot);
+    return { x: x.px + x.tx + c * x.sx * lx - s * x.sy * ly, y: x.py + x.ty + s * x.sx * lx + c * x.sy * ly };
+  }
+  function xLocal(x, p) {
+    const c = Math.cos(x.rot), s = Math.sin(x.rot);
+    const dx = p.x - (x.px + x.tx), dy = p.y - (x.py + x.ty);
+    return { x: (c * dx + s * dy) / x.sx, y: (-s * dx + c * dy) / x.sy };
+  }
+  function rotHandlePos(x) {
+    const top = xPoint(x, 0, -x.box.h / 2);
+    const gap = ROT_OFFSET / zoom;
+    return { x: top.x + Math.sin(x.rot) * gap, y: top.y - Math.cos(x.rot) * gap };
+  }
+
+  function renderTransform() {
+    const x = xform;
+    if (!x || x.empty) return;
+    repaintLayer(x.layer, (ctx) => {
       ctx.save();
-      ctx.translate(scaleState.cx, scaleState.cy);
-      ctx.scale(s, s);
+      ctx.translate(x.px + x.tx, x.py + x.ty);
+      ctx.rotate(x.rot);
+      ctx.scale(x.sx, x.sy);
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(scaleState.snapshot, -scaleState.cx, -scaleState.cy);
+      ctx.drawImage(x.src, -x.px, -x.py);
       ctx.restore();
     });
-  });
-  // Letting go keeps the new size; the slider returns to 100% for the next change.
-  scaleSlider.addEventListener('change', () => {
-    scaleState = null;
-    scaleSlider.value = 100;
-    scaleVal.textContent = '100%';
+    drawTransformHandles();
+    syncTransformSliders();
+  }
+
+  function drawTransformHandles() {
+    clearOverlay();
+    const x = xform;
+    if (!x || x.empty || currentTool !== 'move') return;
+    const hw = x.box.w / 2, hh = x.box.h / 2;
+    const corners = [xPoint(x, -hw, -hh), xPoint(x, hw, -hh), xPoint(x, hw, hh), xPoint(x, -hw, hh)];
+    const rp = rotHandlePos(x);
+    const top = xPoint(x, 0, -hh);
+    const half = 4.5 / zoom;
+    const c = overlayCtx;
+    c.save();
+    c.lineWidth = 1.5 / zoom;
+    c.strokeStyle = '#0071e3';
+    c.beginPath();
+    corners.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+    c.closePath();
+    c.moveTo(top.x, top.y);
+    c.lineTo(rp.x, rp.y);
+    c.stroke();
+    c.fillStyle = '#fff';
+    const wide = x.box.w * x.sx * zoom, tall = x.box.h * x.sy * zoom;
+    HANDLES.forEach((h) => {
+      if (!handleUsable(h, wide, tall)) return;
+      const p = xPoint(x, h.hx * hw, h.hy * hh);
+      c.fillRect(p.x - half, p.y - half, half * 2, half * 2);
+      c.strokeRect(p.x - half, p.y - half, half * 2, half * 2);
+    });
+    c.beginPath();
+    c.arc(rp.x, rp.y, half * 1.2, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  // What is under the pointer: the rotate handle, a resize handle, or the picture.
+  // On a small picture (as it looks on screen) the handles shrink and the ones that
+  // would sit on top of the picture drop out, so it can always be grabbed and moved.
+  function handleUsable(h, wide, tall) {
+    const MIN = 14;
+    if (h.hx && h.hy) return wide >= MIN || tall >= MIN;      // corners
+    return h.hx ? wide >= MIN : tall >= MIN;                   // edges
+  }
+
+  function hitTransform(pos) {
+    const x = xform;
+    if (!x || x.empty) return null;
+    const hw = x.box.w / 2, hh = x.box.h / 2;
+    const wide = x.box.w * x.sx * zoom, tall = x.box.h * x.sy * zoom;
+    const tol = clamp(0.28 * Math.min(wide, tall), 4, 9) / zoom;
+    const rp = rotHandlePos(x);
+    if (Math.hypot(pos.x - rp.x, pos.y - rp.y) <= 9 / zoom) return { kind: 'rotate' };
+    for (const h of HANDLES) {
+      if (!handleUsable(h, wide, tall)) continue;
+      const p = xPoint(x, h.hx * hw, h.hy * hh);
+      if (Math.hypot(pos.x - p.x, pos.y - p.y) <= tol) return { kind: 'scale', h };
+    }
+    const l = xLocal(x, pos);
+    return { kind: 'move', inside: Math.abs(l.x) <= hw && Math.abs(l.y) <= hh };
+  }
+
+  function resizeCursor(h) {
+    const x = xform;
+    const vx = h.hx, vy = h.hy;   // a corner always shows the diagonal arrow, whatever the picture's proportions
+    const angle = Math.atan2(vx * Math.sin(x.rot) + vy * Math.cos(x.rot), vx * Math.cos(x.rot) - vy * Math.sin(x.rot));
+    const bucket = ((Math.round(angle / (Math.PI / 4)) % 4) + 4) % 4;
+    return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][bucket];
+  }
+
+  function updateTransformCursor(pos) {
+    const hit = hitTransform(pos);
+    let cursor = '';
+    if (hit) {
+      if (hit.kind === 'rotate') cursor = ROTATE_CURSOR;
+      else if (hit.kind === 'scale') cursor = resizeCursor(hit.h);
+      else if (hit.inside) cursor = 'move';
+    }
+    overlayCanvas.style.cursor = cursor;
+  }
+
+  function normalizeDeg(deg) {
+    return ((((deg + 180) % 360) + 360) % 360) - 180;
+  }
+
+  function syncTransformSliders() {
+    const x = xform;
+    const live = !!x && !x.empty;
+    const pct = live ? Math.round(x.sx * 100) : 100;
+    const deg = live ? Math.round(normalizeDeg(x.rot / DEG)) : 0;
+    scaleSlider.value = pct;
+    scaleVal.textContent = pct + '%';
+    rotateSlider.value = deg;
+    rotateVal.textContent = deg + '°';
     syncRange(scaleSlider);
+    syncRange(rotateSlider);
+  }
+
+  // Keeps the Move tool's handles in step with the active layer (called whenever
+  // the layer, the tool, the zoom or the layer's pixels change from outside).
+  function syncTransformUI() {
+    const layer = getActiveLayer();
+    if (currentTool !== 'move' || !layer || layer.locked) {
+      xform = null;
+      if (currentTool === 'move') clearOverlay();
+      syncTransformSliders();
+      return;
+    }
+    if (!xform || xform.layer !== layer) xform = newTransform(layer);
+    drawTransformHandles();
+    syncTransformSliders();
+  }
+
+  function beginTransformGesture(pos) {
+    const x = xform;
+    if (!x || x.empty) return false;
+    const hit = hitTransform(pos) || { kind: 'move' };
+    inTransformGesture = true;
+    saveUndoSnapshot(x.layer);
+    inTransformGesture = false;
+    xdrag = { kind: hit.kind, h: hit.h, q0: pos, s0: { tx: x.tx, ty: x.ty, sx: x.sx, sy: x.sy, rot: x.rot } };
+    // A resize keeps the opposite corner where it is.
+    if (hit.kind === 'scale') xdrag.anchor = xPoint(x, -hit.h.hx * x.box.w / 2, -hit.h.hy * x.box.h / 2);
+    return true;
+  }
+
+  function updateTransformGesture(pos, shift) {
+    const x = xform, d = xdrag;
+    if (!x || !d) return;
+    const s0 = d.s0;
+    if (d.kind === 'move') {
+      x.tx = s0.tx + pos.x - d.q0.x;
+      x.ty = s0.ty + pos.y - d.q0.y;
+    } else if (d.kind === 'rotate') {
+      const cx = x.px + s0.tx, cy = x.py + s0.ty;
+      let rot = s0.rot + Math.atan2(pos.y - cy, pos.x - cx) - Math.atan2(d.q0.y - cy, d.q0.x - cx);
+      if (shift) rot = Math.round(rot / (15 * DEG)) * 15 * DEG;
+      x.rot = rot;
+    } else {
+      const hw = x.box.w / 2, hh = x.box.h / 2;
+      const c = Math.cos(s0.rot), s = Math.sin(s0.rot);
+      const dx = pos.x - d.anchor.x, dy = pos.y - d.anchor.y;
+      const lx = c * dx + s * dy;          // the pointer, in the picture's own (rotated) axes
+      const ly = -s * dx + c * dy;
+      const bx = 2 * d.h.hx * hw, by = 2 * d.h.hy * hh;    // handle-to-anchor distance at scale 1
+      let sx = s0.sx, sy = s0.sy;
+      if (d.h.hx && d.h.hy) {
+        if (shift) {                       // Shift on a corner: stretch freely
+          sx = lx / bx;
+          sy = ly / by;
+        } else {                           // otherwise keep the proportions
+          const ux = bx * s0.sx, uy = by * s0.sy;
+          const k = (lx * ux + ly * uy) / (ux * ux + uy * uy);
+          sx = s0.sx * k;
+          sy = s0.sy * k;
+        }
+      } else if (d.h.hx) {
+        sx = lx / bx;
+      } else {
+        sy = ly / by;
+      }
+      x.sx = clamp(sx, 0.02, 30);
+      x.sy = clamp(sy, 0.02, 30);
+      const ax = -d.h.hx * hw, ay = -d.h.hy * hh;
+      x.tx = d.anchor.x - x.px - (c * x.sx * ax - s * x.sy * ay);
+      x.ty = d.anchor.y - x.py - (s * x.sx * ax + c * x.sy * ay);
+    }
+    renderTransform();
+  }
+
+  function finishTransformGesture() {
+    if (!xdrag) return;
+    xdrag = null;
+    if (xform && !xform.empty) {
+      xform.rot = normalizeDeg(xform.rot / DEG) * DEG;
+      syncTransformSliders();
+    }
     scheduleAutoSave();
-  });
+  }
+
+  // The Scale and Rotate sliders edit the same placement as the handles do.
+  let sliderGesture = false;
+  function onTransformSlider(apply) {
+    const x = xform;
+    if (!x || x.empty) return;
+    if (!sliderGesture) {
+      sliderGesture = true;
+      inTransformGesture = true;
+      saveUndoSnapshot(x.layer);
+      inTransformGesture = false;
+    }
+    apply(x);
+    renderTransform();
+  }
+  scaleSlider.addEventListener('input', () => onTransformSlider((x) => { x.sx = x.sy = +scaleSlider.value / 100; }));
+  rotateSlider.addEventListener('input', () => onTransformSlider((x) => { x.rot = +rotateSlider.value * DEG; }));
+  [scaleSlider, rotateSlider].forEach((el) => el.addEventListener('change', () => {
+    sliderGesture = false;
+    scheduleAutoSave();
+  }));
+
+  // Arrow keys nudge the picture; a burst of presses is one undo step.
+  let nudgeTimer = null;
+  function nudgeTransform(dx, dy) {
+    const x = xform;
+    if (!x || x.empty) return;
+    if (!nudgeTimer) {
+      inTransformGesture = true;
+      saveUndoSnapshot(x.layer);
+      inTransformGesture = false;
+    }
+    clearTimeout(nudgeTimer);
+    nudgeTimer = setTimeout(() => { nudgeTimer = null; scheduleAutoSave(); }, 600);
+    x.tx += dx;
+    x.ty += dy;
+    renderTransform();
+  }
 
   // ---- Pointer events ----
   overlayCanvas.addEventListener('pointerdown', (e) => {
     const layer = getActiveLayer();
     if (!layer) return;
-    overlayCanvas.setPointerCapture(e.pointerId);
+    try { overlayCanvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
     const pos = getPos(e);
     startX = pos.x; startY = pos.y; lastX = pos.x; lastY = pos.y;
 
     if (currentTool === 'eyedropper') {
-      pickColor(layer.ctx, Math.floor(pos.x), Math.floor(pos.y));
+      pickColor(Math.floor(pos.x), Math.floor(pos.y));
+      return;
+    }
+
+    if (layer.locked) {
+      lockedToast();
       return;
     }
 
     if (currentTool === 'move') {
-      saveUndoSnapshot(layer);
-      moveState = { snapshot: snapshotCanvas(layer), startX: pos.x, startY: pos.y };
-      isDrawing = true;
-      overlayCanvas.classList.add('dragging');
+      if (beginTransformGesture(pos)) {
+        isDrawing = true;
+        overlayCanvas.classList.add('dragging');
+      }
       return;
     }
 
@@ -1054,10 +1700,13 @@
   });
 
   overlayCanvas.addEventListener('pointermove', (e) => {
-    if (!isDrawing) return;
+    const pos = getPos(e);
+    if (!isDrawing) {
+      if (currentTool === 'move') updateTransformCursor(pos);
+      return;
+    }
     const layer = getActiveLayer();
     if (!layer) return;
-    const pos = getPos(e);
 
     if (currentTool === 'brush' || currentTool === 'eraser') {
       drawLineSeg(layer.ctx, lastX, lastY, pos.x, pos.y, currentTool === 'eraser');
@@ -1065,16 +1714,19 @@
     } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
       clearOverlay();
       drawShape(overlayCtx, currentTool, startX, startY, pos.x, pos.y);
-    } else if (currentTool === 'move' && moveState) {
-      repaintLayer(layer, (ctx) => ctx.drawImage(moveState.snapshot, pos.x - moveState.startX, pos.y - moveState.startY));
+    } else if (currentTool === 'move') {
+      updateTransformGesture(pos, e.shiftKey);
     }
   });
 
   window.addEventListener('pointerup', (e) => {
     if (!isDrawing) return;
     isDrawing = false;
-    moveState = null;
     overlayCanvas.classList.remove('dragging');
+    if (currentTool === 'move') {
+      finishTransformGesture();
+      return;
+    }
     const layer = getActiveLayer();
     if (!layer) return;
     const pos = getPos(e);
@@ -1090,19 +1742,48 @@
   const toolKeys = { b: 'brush', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', g: 'fill', i: 'eyedropper', t: 'text', v: 'move' };
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const key = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
 
-    if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    if (mod && key === 'z' && !e.shiftKey) {
       e.preventDefault();
       undo();
       return;
     }
-    if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+    if (mod && (key === 'y' || (e.shiftKey && key === 'z'))) {
       e.preventDefault();
       redo();
       return;
     }
-    const tool = toolKeys[e.key.toLowerCase()];
+    if (mod && key === 'j') {            // duplicate the layer
+      e.preventDefault();
+      const layer = getActiveLayer();
+      if (layer) duplicateLayer(layer.id);
+      return;
+    }
+    if (mod && key === 'e') {            // merge it down
+      e.preventDefault();
+      const layer = getActiveLayer();
+      if (layer) mergeDown(layer.id);
+      return;
+    }
+    if (mod || e.altKey) return;         // leave the browser's own shortcuts alone
+
+    if (key === '[' || key === ']') {    // smaller / bigger brush
+      const slider = document.getElementById('sizeSlider');
+      slider.value = clamp(+slider.value + (key === ']' ? 5 : -5), +slider.min, +slider.max);
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (currentTool === 'move' && key.startsWith('arrow') && xform && !xform.empty) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      nudgeTransform(key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0,
+        key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0);
+      return;
+    }
+    const tool = toolKeys[key];
     if (tool) {
       selectTool(tool);
       if (tool === 'text') {

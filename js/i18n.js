@@ -71,7 +71,12 @@
     'gpGenerating', 'gpLooks', 'gpLookZoom', 'gpLookPan', 'gpLookParallax', 'gpLookShake',
     'gpLookFloat', 'gpEmptyTitle', 'gpEmptyHint', 'gpPlay', 'gpPause', 'rotateLabel',
     'gpForward', 'gpBackward', 'gpLimit', 'motionZoom', 'motionPan', 'motionShake',
-    'addImageTitle', 'imageAdded'
+    'addImageTitle', 'imageAdded',
+    'blendLabel', 'blend_normal', 'blend_multiply', 'blend_screen', 'blend_overlay', 'blend_soft_light',
+    'blend_hard_light', 'blend_darken', 'blend_lighten', 'blend_color_dodge', 'blend_color_burn', 'blend_difference',
+    'blend_exclusion', 'layerLock', 'layerUnlock', 'layerLockedMsg', 'layerUpTitle', 'layerDownTitle',
+    'layerDupTitle', 'layerMergeTitle', 'layerFlipHTitle', 'layerFlipVTitle', 'layerDragTitle', 'layerCopySuffix',
+    'mergeNoLower', 'mergeLowerLocked', 'moveHint'
   ];
 
   const DICT = {
@@ -219,7 +224,21 @@
       gpBackward: 'Send backward', gpLimit: 'You can have up to {n} layers.',
       motionZoom: 'Zoom', motionPan: 'Pan',
       motionShake: 'Shake', addImageTitle: 'Add an image as a layer',
-      imageAdded: 'Picture added as a layer. Drag it with the Move tool.'
+      imageAdded: 'Picture added as a layer. Drag it with the Move tool.',
+      blendLabel: 'Blend', blend_normal: 'Normal',
+      blend_multiply: 'Multiply', blend_screen: 'Screen',
+      blend_overlay: 'Overlay', blend_soft_light: 'Soft light',
+      blend_hard_light: 'Hard light', blend_darken: 'Darken',
+      blend_lighten: 'Lighten', blend_color_dodge: 'Color dodge',
+      blend_color_burn: 'Color burn', blend_difference: 'Difference',
+      blend_exclusion: 'Exclusion', layerLock: 'Lock layer',
+      layerUnlock: 'Unlock layer', layerLockedMsg: 'This layer is locked. Unlock it to edit.',
+      layerUpTitle: 'Move layer up', layerDownTitle: 'Move layer down',
+      layerDupTitle: 'Duplicate layer (Ctrl+J)', layerMergeTitle: 'Merge down (Ctrl+E)',
+      layerFlipHTitle: 'Flip horizontally', layerFlipVTitle: 'Flip vertically',
+      layerDragTitle: 'Drag to reorder', layerCopySuffix: 'copy',
+      mergeNoLower: 'There is no layer below to merge into.', mergeLowerLocked: 'The layer below is locked.',
+      moveHint: 'Drag to move. Drag a corner to resize and the round handle to rotate (hold Shift for neat angles).'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -351,7 +370,21 @@
       gpBackward: '뒤로 보내기', gpLimit: '레이어는 최대 {n}개까지 만들 수 있어요.',
       motionZoom: '줌', motionPan: '패닝',
       motionShake: '흔들림', addImageTitle: '이미지를 레이어로 추가',
-      imageAdded: '그림을 레이어로 추가했어요. 이동 도구로 끌어서 옮겨 보세요.'
+      imageAdded: '그림을 레이어로 추가했어요. 이동 도구로 끌어서 옮겨 보세요.',
+      blendLabel: '혼합', blend_normal: '표준',
+      blend_multiply: '곱하기', blend_screen: '스크린',
+      blend_overlay: '오버레이', blend_soft_light: '소프트 라이트',
+      blend_hard_light: '하드 라이트', blend_darken: '어둡게',
+      blend_lighten: '밝게', blend_color_dodge: '색상 닷지',
+      blend_color_burn: '색상 번', blend_difference: '차이',
+      blend_exclusion: '제외', layerLock: '레이어 잠금',
+      layerUnlock: '레이어 잠금 해제', layerLockedMsg: '잠긴 레이어예요. 잠금을 풀어야 수정할 수 있어요.',
+      layerUpTitle: '레이어 위로', layerDownTitle: '레이어 아래로',
+      layerDupTitle: '레이어 복제 (Ctrl+J)', layerMergeTitle: '아래 레이어와 병합 (Ctrl+E)',
+      layerFlipHTitle: '좌우 반전', layerFlipVTitle: '상하 반전',
+      layerDragTitle: '끌어서 순서 바꾸기', layerCopySuffix: '복사본',
+      mergeNoLower: '병합할 아래 레이어가 없어요.', mergeLowerLocked: '아래 레이어가 잠겨 있어요.',
+      moveHint: '끌어서 옮기세요. 모서리를 끌면 크기, 둥근 핸들을 끌면 회전이 돼요 (Shift를 누르면 각도가 딱 맞춰져요).'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -482,7 +515,21 @@
       gpForward: '前面へ', gpBackward: '背面へ',
       gpLimit: 'レイヤーは最大{n}枚までです。', motionZoom: 'ズーム',
       motionPan: 'パン', motionShake: '手ぶれ',
-      addImageTitle: '画像をレイヤーとして追加', imageAdded: '画像をレイヤーとして追加しました。移動ツールでドラッグして動かせます。'
+      addImageTitle: '画像をレイヤーとして追加', imageAdded: '画像をレイヤーとして追加しました。移動ツールでドラッグして動かせます。',
+      blendLabel: '描画モード', blend_normal: '通常',
+      blend_multiply: '乗算', blend_screen: 'スクリーン',
+      blend_overlay: 'オーバーレイ', blend_soft_light: 'ソフトライト',
+      blend_hard_light: 'ハードライト', blend_darken: '比較(暗)',
+      blend_lighten: '比較(明)', blend_color_dodge: '覆い焼きカラー',
+      blend_color_burn: '焼き込みカラー', blend_difference: '差の絶対値',
+      blend_exclusion: '除外', layerLock: 'レイヤーをロック',
+      layerUnlock: 'レイヤーのロックを解除', layerLockedMsg: 'このレイヤーはロックされています。解除すると編集できます。',
+      layerUpTitle: 'レイヤーを上へ', layerDownTitle: 'レイヤーを下へ',
+      layerDupTitle: 'レイヤーを複製 (Ctrl+J)', layerMergeTitle: '下のレイヤーと結合 (Ctrl+E)',
+      layerFlipHTitle: '左右反転', layerFlipVTitle: '上下反転',
+      layerDragTitle: 'ドラッグして並べ替え', layerCopySuffix: 'コピー',
+      mergeNoLower: '結合できる下のレイヤーがありません。', mergeLowerLocked: '下のレイヤーがロックされています。',
+      moveHint: 'ドラッグで移動します。角をドラッグでサイズ変更、丸いハンドルで回転できます（Shiftで角度が刻まれます）。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -612,7 +659,21 @@
       gpForward: '上移一层', gpBackward: '下移一层',
       gpLimit: '最多只能有 {n} 个图层。', motionZoom: '缩放',
       motionPan: '平移', motionShake: '抖动',
-      addImageTitle: '将图片添加为图层', imageAdded: '图片已添加为图层。用移动工具拖动它。'
+      addImageTitle: '将图片添加为图层', imageAdded: '图片已添加为图层。用移动工具拖动它。',
+      blendLabel: '混合模式', blend_normal: '正常',
+      blend_multiply: '正片叠底', blend_screen: '滤色',
+      blend_overlay: '叠加', blend_soft_light: '柔光',
+      blend_hard_light: '强光', blend_darken: '变暗',
+      blend_lighten: '变亮', blend_color_dodge: '颜色减淡',
+      blend_color_burn: '颜色加深', blend_difference: '差值',
+      blend_exclusion: '排除', layerLock: '锁定图层',
+      layerUnlock: '解锁图层', layerLockedMsg: '此图层已锁定，解锁后才能编辑。',
+      layerUpTitle: '上移图层', layerDownTitle: '下移图层',
+      layerDupTitle: '复制图层 (Ctrl+J)', layerMergeTitle: '向下合并 (Ctrl+E)',
+      layerFlipHTitle: '水平翻转', layerFlipVTitle: '垂直翻转',
+      layerDragTitle: '拖动以调整顺序', layerCopySuffix: '副本',
+      mergeNoLower: '下面没有可合并的图层。', mergeLowerLocked: '下方图层已锁定。',
+      moveHint: '拖动即可移动。拖动角点调整大小，拖动圆形手柄旋转（按住 Shift 可按固定角度旋转）。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -747,7 +808,21 @@
       gpBackward: 'Enviar atrás', gpLimit: 'Puedes tener hasta {n} capas.',
       motionZoom: 'Zoom', motionPan: 'Paneo',
       motionShake: 'Temblor', addImageTitle: 'Añadir una imagen como capa',
-      imageAdded: 'Imagen añadida como capa. Arrástrala con la herramienta Mover.'
+      imageAdded: 'Imagen añadida como capa. Arrástrala con la herramienta Mover.',
+      blendLabel: 'Fusión', blend_normal: 'Normal',
+      blend_multiply: 'Multiplicar', blend_screen: 'Trama',
+      blend_overlay: 'Superponer', blend_soft_light: 'Luz suave',
+      blend_hard_light: 'Luz fuerte', blend_darken: 'Oscurecer',
+      blend_lighten: 'Aclarar', blend_color_dodge: 'Sobreexponer color',
+      blend_color_burn: 'Subexponer color', blend_difference: 'Diferencia',
+      blend_exclusion: 'Exclusión', layerLock: 'Bloquear capa',
+      layerUnlock: 'Desbloquear capa', layerLockedMsg: 'Esta capa está bloqueada. Desbloquéala para editarla.',
+      layerUpTitle: 'Subir capa', layerDownTitle: 'Bajar capa',
+      layerDupTitle: 'Duplicar capa (Ctrl+J)', layerMergeTitle: 'Combinar hacia abajo (Ctrl+E)',
+      layerFlipHTitle: 'Voltear horizontalmente', layerFlipVTitle: 'Voltear verticalmente',
+      layerDragTitle: 'Arrastra para reordenar', layerCopySuffix: 'copia',
+      mergeNoLower: 'No hay ninguna capa debajo para combinar.', mergeLowerLocked: 'La capa de abajo está bloqueada.',
+      moveHint: 'Arrastra para mover. Arrastra una esquina para cambiar el tamaño y el tirador redondo para girar (con Mayús, ángulos exactos).'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -883,7 +958,21 @@
       gpBackward: 'Reculer', gpLimit: 'Vous pouvez avoir jusqu’à {n} calques.',
       motionZoom: 'Zoom', motionPan: 'Panoramique',
       motionShake: 'Secousses', addImageTitle: 'Ajouter une image comme calque',
-      imageAdded: 'Image ajoutée comme calque. Déplacez-la avec l’outil Déplacer.'
+      imageAdded: 'Image ajoutée comme calque. Déplacez-la avec l’outil Déplacer.',
+      blendLabel: 'Fusion', blend_normal: 'Normal',
+      blend_multiply: 'Produit', blend_screen: 'Écran',
+      blend_overlay: 'Incrustation', blend_soft_light: 'Lumière tamisée',
+      blend_hard_light: 'Lumière crue', blend_darken: 'Obscurcir',
+      blend_lighten: 'Éclaircir', blend_color_dodge: 'Densité couleur -',
+      blend_color_burn: 'Densité couleur +', blend_difference: 'Différence',
+      blend_exclusion: 'Exclusion', layerLock: 'Verrouiller le calque',
+      layerUnlock: 'Déverrouiller le calque', layerLockedMsg: 'Ce calque est verrouillé. Déverrouillez-le pour le modifier.',
+      layerUpTitle: 'Monter le calque', layerDownTitle: 'Descendre le calque',
+      layerDupTitle: 'Dupliquer le calque (Ctrl+J)', layerMergeTitle: 'Fusionner avec le calque inférieur (Ctrl+E)',
+      layerFlipHTitle: 'Retourner horizontalement', layerFlipVTitle: 'Retourner verticalement',
+      layerDragTitle: 'Glisser pour réorganiser', layerCopySuffix: 'copie',
+      mergeNoLower: 'Il n’y a aucun calque en dessous à fusionner.', mergeLowerLocked: 'Le calque du dessous est verrouillé.',
+      moveHint: 'Glissez pour déplacer. Glissez un coin pour redimensionner et la poignée ronde pour pivoter (Maj pour des angles réguliers).'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1019,7 +1108,21 @@
       gpBackward: 'Nach hinten', gpLimit: 'Du kannst bis zu {n} Ebenen haben.',
       motionZoom: 'Zoom', motionPan: 'Schwenk',
       motionShake: 'Wackeln', addImageTitle: 'Bild als Ebene hinzufügen',
-      imageAdded: 'Bild als Ebene hinzugefügt. Zieh es mit dem Verschieben-Werkzeug.'
+      imageAdded: 'Bild als Ebene hinzugefügt. Zieh es mit dem Verschieben-Werkzeug.',
+      blendLabel: 'Füllmethode', blend_normal: 'Normal',
+      blend_multiply: 'Multiplizieren', blend_screen: 'Negativ multiplizieren',
+      blend_overlay: 'Ineinanderkopieren', blend_soft_light: 'Weiches Licht',
+      blend_hard_light: 'Hartes Licht', blend_darken: 'Abdunkeln',
+      blend_lighten: 'Aufhellen', blend_color_dodge: 'Farbig abwedeln',
+      blend_color_burn: 'Farbig nachbelichten', blend_difference: 'Differenz',
+      blend_exclusion: 'Ausschluss', layerLock: 'Ebene sperren',
+      layerUnlock: 'Ebene entsperren', layerLockedMsg: 'Diese Ebene ist gesperrt. Entsperre sie, um sie zu bearbeiten.',
+      layerUpTitle: 'Ebene nach oben', layerDownTitle: 'Ebene nach unten',
+      layerDupTitle: 'Ebene duplizieren (Strg+J)', layerMergeTitle: 'Nach unten vereinen (Strg+E)',
+      layerFlipHTitle: 'Horizontal spiegeln', layerFlipVTitle: 'Vertikal spiegeln',
+      layerDragTitle: 'Ziehen zum Umsortieren', layerCopySuffix: 'Kopie',
+      mergeNoLower: 'Darunter gibt es keine Ebene zum Vereinen.', mergeLowerLocked: 'Die Ebene darunter ist gesperrt.',
+      moveHint: 'Ziehen zum Verschieben. Eine Ecke ziehen ändert die Größe, der runde Griff dreht (Umschalt für glatte Winkel).'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1153,7 +1256,21 @@
       gpBackward: 'Porta indietro', gpLimit: 'Puoi avere fino a {n} livelli.',
       motionZoom: 'Zoom', motionPan: 'Panoramica',
       motionShake: 'Tremolio', addImageTitle: 'Aggiungi un’immagine come livello',
-      imageAdded: 'Immagine aggiunta come livello. Trascinala con lo strumento Sposta.'
+      imageAdded: 'Immagine aggiunta come livello. Trascinala con lo strumento Sposta.',
+      blendLabel: 'Fusione', blend_normal: 'Normale',
+      blend_multiply: 'Moltiplica', blend_screen: 'Scolora',
+      blend_overlay: 'Sovrapponi', blend_soft_light: 'Luce soffusa',
+      blend_hard_light: 'Luce intensa', blend_darken: 'Scurisci',
+      blend_lighten: 'Schiarisci', blend_color_dodge: 'Colore scherma',
+      blend_color_burn: 'Colore brucia', blend_difference: 'Differenza',
+      blend_exclusion: 'Esclusione', layerLock: 'Blocca livello',
+      layerUnlock: 'Sblocca livello', layerLockedMsg: 'Questo livello è bloccato. Sbloccalo per modificarlo.',
+      layerUpTitle: 'Sposta livello su', layerDownTitle: 'Sposta livello giù',
+      layerDupTitle: 'Duplica livello (Ctrl+J)', layerMergeTitle: 'Unisci giù (Ctrl+E)',
+      layerFlipHTitle: 'Capovolgi orizzontalmente', layerFlipVTitle: 'Capovolgi verticalmente',
+      layerDragTitle: 'Trascina per riordinare', layerCopySuffix: 'copia',
+      mergeNoLower: 'Non c’è nessun livello sotto con cui unire.', mergeLowerLocked: 'Il livello sotto è bloccato.',
+      moveHint: 'Trascina per spostare. Trascina un angolo per ridimensionare e la maniglia rotonda per ruotare (Maiusc per angoli netti).'
     }
   };
 

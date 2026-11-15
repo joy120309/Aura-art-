@@ -47,6 +47,7 @@
       canvas: layer.canvas,
       visible: true,
       opacity: layer.opacity,
+      blend: layer.blend,
       cfg: settings.get(layer.id) || STILL,
       pivot: pivots.get(layer.id),
       base: IDENTITY

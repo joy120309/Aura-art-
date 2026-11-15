@@ -111,9 +111,18 @@
           </label>
         </div>
 
+        <div class="opt" data-opt="movehint">
+          <p class="move-hint" data-i18n="moveHint">Drag to move. Drag a corner to resize and the round handle to rotate (hold Shift for neat angles).</p>
+        </div>
+
         <div class="opt" data-opt="scale">
           <label class="field-label"><span data-i18n="scaleLabel">Scale</span><span class="field-value" id="scaleVal">100%</span></label>
-          <input type="range" id="scaleSlider" min="20" max="300" value="100">
+          <input type="range" id="scaleSlider" min="10" max="400" value="100">
+        </div>
+
+        <div class="opt" data-opt="rotate">
+          <label class="field-label"><span data-i18n="rotateLabel">Rotate</span><span class="field-value" id="rotateVal">0°</span></label>
+          <input type="range" id="rotateSlider" min="-180" max="180" value="0">
         </div>
       </div>
     </div>
@@ -164,6 +173,39 @@
       </div>
     </div>
     <ul id="layersList"></ul>
+    <div class="layer-props" id="layerProps">
+      <div class="lp-field">
+        <label class="field-label" for="layerBlend" data-i18n="blendLabel">Blend</label>
+        <select id="layerBlend">
+          <option value="normal" data-i18n="blend_normal">Normal</option>
+          <option value="multiply" data-i18n="blend_multiply">Multiply</option>
+          <option value="screen" data-i18n="blend_screen">Screen</option>
+          <option value="overlay" data-i18n="blend_overlay">Overlay</option>
+          <option value="soft-light" data-i18n="blend_soft_light">Soft light</option>
+          <option value="hard-light" data-i18n="blend_hard_light">Hard light</option>
+          <option value="darken" data-i18n="blend_darken">Darken</option>
+          <option value="lighten" data-i18n="blend_lighten">Lighten</option>
+          <option value="color-dodge" data-i18n="blend_color_dodge">Color dodge</option>
+          <option value="color-burn" data-i18n="blend_color_burn">Color burn</option>
+          <option value="difference" data-i18n="blend_difference">Difference</option>
+          <option value="exclusion" data-i18n="blend_exclusion">Exclusion</option>
+        </select>
+      </div>
+      <div class="lp-field">
+        <label class="field-label" for="layerOpacity"><span data-i18n="opacityLabel">Opacity</span><span class="field-value" id="layerOpacityVal">100%</span></label>
+        <input type="range" id="layerOpacity" min="0" max="100" value="100">
+      </div>
+      <div class="lp-actions">
+        <button id="layerLockBtn" class="icon-btn" type="button" data-i18n-title="layerLock" title="Lock layer"><span class="material-symbols-outlined">lock_open</span></button>
+        <button id="layerUpBtn" class="icon-btn" type="button" data-i18n-title="layerUpTitle" title="Move layer up"><span class="material-symbols-outlined">arrow_upward</span></button>
+        <button id="layerDownBtn" class="icon-btn" type="button" data-i18n-title="layerDownTitle" title="Move layer down"><span class="material-symbols-outlined">arrow_downward</span></button>
+        <button id="layerDupBtn" class="icon-btn" type="button" data-i18n-title="layerDupTitle" title="Duplicate layer (Ctrl+J)"><span class="material-symbols-outlined">content_copy</span></button>
+        <button id="layerMergeBtn" class="icon-btn" type="button" data-i18n-title="layerMergeTitle" title="Merge down (Ctrl+E)"><span class="material-symbols-outlined">merge</span></button>
+        <button id="layerFlipHBtn" class="icon-btn" type="button" data-i18n-title="layerFlipHTitle" title="Flip horizontally"><span class="material-symbols-outlined">flip</span></button>
+        <button id="layerFlipVBtn" class="icon-btn" type="button" data-i18n-title="layerFlipVTitle" title="Flip vertically"><span class="material-symbols-outlined flip-v">flip</span></button>
+        <button id="layerDelBtn" class="icon-btn danger" type="button" data-i18n-title="deleteLayerTitle" title="Delete layer"><span class="material-symbols-outlined">delete</span></button>
+      </div>
+    </div>
   </aside>
 
 </div>

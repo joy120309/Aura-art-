@@ -1,8 +1,9 @@
 // Shared by the studio's GIF panel and the GIF page: the motions, drawing one
 // frame of a stack of layers, picking a layer with the pointer, and exporting.
 //
-// A layer is { canvas, visible, opacity, cfg, pivot, base }:
+// A layer is { canvas, visible, opacity, blend, cfg, pivot, base }:
 //   canvas  any size with the picture's 3:2 shape; it fills the 900x600 scene
+//   blend   optional blend mode, a canvas globalCompositeOperation name ("normal" = none)
 //   cfg     { motion, speed, strength }, the looping motion
 //   pivot   { x, y, box } from contentBox(): the middle of what it shows
 //   base    { dx, dy, scale, rot } where the user placed it (optional)
@@ -131,6 +132,7 @@
       if (!layer.visible) continue;
       const placed = layerMatrices(layer, time);
       ctx.globalAlpha = ((layer.opacity == null ? 100 : layer.opacity) / 100) * placed.alpha;
+      ctx.globalCompositeOperation = layer.blend && layer.blend !== 'normal' ? layer.blend : 'source-over';
       for (const M of placed.matrices) {
         ctx.setTransform(k.multiply(M));
         ctx.drawImage(layer.canvas, 0, 0, W, H);
@@ -138,6 +140,7 @@
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // The topmost layer with something drawn under the point (scene coordinates).
