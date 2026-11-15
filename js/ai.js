@@ -71,6 +71,28 @@
     statusEl.className = 'ai-status' + (kind ? ' ' + kind : '');
   }
 
+  // The little "N images left" line under the Generate button (hidden for the owner's
+  // unlimited account, or whenever the server doesn't say).
+  const allowanceEl = $('aiAllowance');
+  let lastAllowance = null;
+  function showAllowance(a) {
+    lastAllowance = a || null;
+    if (!a || a.unlimited || typeof a.left !== 'number') {
+      allowanceEl.hidden = true;
+      return;
+    }
+    allowanceEl.textContent = t(a.scope === 'day' ? 'aiAllowanceDay' : 'aiAllowanceHour').replace('{n}', a.left);
+    allowanceEl.classList.toggle('low', a.left <= 5);
+    allowanceEl.hidden = false;
+  }
+  async function loadAllowance() {
+    try {
+      const user = firebase.auth().currentUser || await authReady;
+      const response = await fetch('/api/allowance', { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
+      if (response.ok) showAllowance(await response.json());
+    } catch (e) { /* the counter is only a nicety */ }
+  }
+
   function failure(code, retryAfter) {
     const err = new Error(code);
     err.code = code;
@@ -84,7 +106,11 @@
       case 'blocked': return t('aiErrBlocked');
       case 'busy': return t('aiErrBusy');
       case 'rate_limited':
-        return t('aiErrRate').replace('{n}', Math.max(1, Math.ceil((err.retryAfter || 60) / 60)));
+        // A daily limit can mean hours of waiting; "540 min" would read badly.
+        return (err.retryAfter || 0) >= 5400
+          ? t('aiErrRateHours').replace('{n}', Math.ceil(err.retryAfter / 3600))
+          : t('aiErrRate').replace('{n}', Math.max(1, Math.ceil((err.retryAfter || 60) / 60)));
+      case 'capacity': return t('aiErrCapacity');
       case 'auth': return t('aiErrAuth');
       case 'bad_image':
       case 'too_large': return t('aiErrFile');
@@ -591,6 +617,7 @@
       }
       history = [item, ...history].slice(0, MAX_HISTORY);
       saveHistory();
+      showAllowance(data.allowance);
       setBusy(false);
       show(item);
       if (window.matchMedia('(max-width: 980px)').matches) {
@@ -600,6 +627,7 @@
       setBusy(false);
       showCurrentOrEmpty();
       setStatus(messageFor(err), 'error');
+      if (err.code === 'rate_limited') loadAllowance();     // the counter now reads 0
     } finally {
       clearTimeout(abortTimer);
     }
@@ -708,6 +736,7 @@
     if (busy) tick();
     updatePostButton();
     setStatus('', '');
+    showAllowance(lastAllowance);
   });
 
   // ---------- Init ----------
@@ -726,5 +755,6 @@
     history = loadHistory();
     if (history.length) show(history[0], false);
     else renderHistory();
+    loadAllowance();
   })();
 })();

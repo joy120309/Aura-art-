@@ -331,6 +331,8 @@
 .ai-btn.busy:disabled { opacity: .9; cursor: progress; }
 .ai-btn.busy .material-symbols-outlined { animation: spin 1s linear infinite; }
 .ai-panel .ai-status { font-size: 12.5px; margin-top: 12px; }
+.ai-allowance { text-align: center; margin-top: 10px; }
+.ai-allowance.low { color: var(--orange); font-weight: 500; }
 
 /* ---------- Motion ---------- */
 .ai-hero { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }

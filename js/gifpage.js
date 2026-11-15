@@ -655,11 +655,37 @@
       case 'empty': return t('aiErrEmpty');
       case 'blocked': return t('aiErrBlocked');
       case 'busy': return t('aiErrBusy');
-      case 'rate_limited': return t('aiErrRate').replace('{n}', Math.max(1, Math.ceil((retryAfter || 60) / 60)));
+      case 'rate_limited':
+        // A daily limit can mean hours of waiting; "540 min" would read badly.
+        return (retryAfter || 0) >= 5400
+          ? t('aiErrRateHours').replace('{n}', Math.ceil(retryAfter / 3600))
+          : t('aiErrRate').replace('{n}', Math.max(1, Math.ceil((retryAfter || 60) / 60)));
+      case 'capacity': return t('aiErrCapacity');
       case 'auth': return t('aiErrAuth');
       case 'network': return t('aiErrNetwork');
       default: return t('aiErrGeneric');
     }
+  }
+
+  // The little "N images left" line under the Generate button (hidden when there is no limit).
+  const allowanceEl = $('gpAllowance');
+  let lastAllowance = null;
+  function showAllowance(a) {
+    lastAllowance = a || null;
+    if (!a || a.unlimited || typeof a.left !== 'number') {
+      allowanceEl.hidden = true;
+      return;
+    }
+    allowanceEl.textContent = t(a.scope === 'day' ? 'aiAllowanceDay' : 'aiAllowanceHour').replace('{n}', a.left);
+    allowanceEl.classList.toggle('low', a.left <= 5);
+    allowanceEl.hidden = false;
+  }
+  async function loadAllowance() {
+    try {
+      const user = firebase.auth().currentUser || await authReady;
+      const response = await fetch('/api/allowance', { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
+      if (response.ok) showAllowance(await response.json());
+    } catch (e) { /* the counter is only a nicety */ }
   }
 
   function setGenerating(on) {
@@ -716,6 +742,7 @@
         });
       }
 
+      showAllowance(data.allowance);
       const wasEmpty = layers.length === 0;
       if (layered) {
         const images = await Promise.all([data.background.image, ...data.elements.map((el) => el.image)].map(loadImage));
@@ -748,6 +775,7 @@
     } catch (err) {
       genStatus.textContent = errorMessage(err.code, err.retryAfter);
       genStatus.className = 'ai-status error';
+      if (err.code === 'rate_limited') loadAllowance();     // the counter now reads 0
     } finally {
       clearTimeout(abortTimer);
       setGenerating(false);
@@ -1079,12 +1107,14 @@
     syncInspector();
     durationVal.textContent = t('gifSecondsFmt').replace('{n}', seconds);
     genStatus.textContent = '';
+    showAllowance(lastAllowance);
   });
 
   fillMotionOptions();
   renderLayers();
   syncInspector();
   fillRange(durationEl);
+  loadAllowance();
   postBtn.addEventListener('click', postToGallery);
   // Your last project comes back first; a picture sent from AI Draw is added on top of it.
   restoreProject()

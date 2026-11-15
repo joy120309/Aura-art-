@@ -80,7 +80,8 @@
     'savedLocalOnly', 'savedTooLarge', 'restoredStatus', 'loadingDrawing',
     'gpAddText', 'gpTextDefault', 'gpTextPlaceholder', 'gpTextOutline', 'gpFontBold',
     'gpFontClean', 'gpFontSerif', 'gpFontHand', 'gpFontMono', 'gpDuplicateTitle',
-    'gpPost', 'gpPostTooBig', 'gpRestored'
+    'gpPost', 'gpPostTooBig', 'gpRestored',
+    'aiAllowanceHour', 'aiAllowanceDay', 'aiErrRateHours', 'aiErrCapacity'
   ];
 
   const DICT = {
@@ -253,7 +254,11 @@
       gpFontSerif: 'Serif', gpFontHand: 'Handwritten',
       gpFontMono: 'Mono', gpDuplicateTitle: 'Duplicate layer (Ctrl+D)',
       gpPost: 'Post to gallery', gpPostTooBig: 'This GIF is too big for the gallery, even after shrinking it. Try a shorter or simpler one.',
-      gpRestored: 'Restored your last GIF project.'
+      gpRestored: 'Restored your last GIF project.',
+      aiAllowanceHour: '{n} images left this hour',
+      aiAllowanceDay: '{n} images left today',
+      aiErrRateHours: "You've reached today's limit. Try again in about {n} h.",
+      aiErrCapacity: "Aura has used up today's image budget. Please try again later."
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -410,7 +415,11 @@
       gpFontSerif: '세리프', gpFontHand: '손글씨',
       gpFontMono: '고정폭', gpDuplicateTitle: '레이어 복제 (Ctrl+D)',
       gpPost: '갤러리에 올리기', gpPostTooBig: '이 GIF는 줄여 봐도 갤러리에 올리기에 너무 커요. 더 짧거나 단순하게 만들어 보세요.',
-      gpRestored: '마지막 GIF 작업을 불러왔어요.'
+      gpRestored: '마지막 GIF 작업을 불러왔어요.',
+      aiAllowanceHour: '이번 시간에 {n}장 더 만들 수 있어요',
+      aiAllowanceDay: '오늘 {n}장 더 만들 수 있어요',
+      aiErrRateHours: '오늘 사용 한도에 도달했어요. 약 {n}시간 후에 다시 시도해 주세요.',
+      aiErrCapacity: '오늘 만들 수 있는 이미지 한도를 모두 썼어요. 나중에 다시 시도해 주세요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -566,7 +575,11 @@
       gpFontSerif: '明朝', gpFontHand: '手書き風',
       gpFontMono: '等幅', gpDuplicateTitle: 'レイヤーを複製 (Ctrl+D)',
       gpPost: 'ギャラリーに投稿', gpPostTooBig: 'このGIFは小さくしてもギャラリーには大きすぎます。もっと短く、またはシンプルにしてみてください。',
-      gpRestored: '前回のGIF作業を復元しました。'
+      gpRestored: '前回のGIF作業を復元しました。',
+      aiAllowanceHour: 'この1時間にあと{n}枚つくれます',
+      aiAllowanceDay: '今日はあと{n}枚つくれます',
+      aiErrRateHours: '本日の利用上限に達しました。約{n}時間後にもう一度お試しください。',
+      aiErrCapacity: '本日の画像生成の上限に達しました。しばらくしてからもう一度お試しください。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -721,7 +734,11 @@
       gpFontSerif: '衬线', gpFontHand: '手写',
       gpFontMono: '等宽', gpDuplicateTitle: '复制图层 (Ctrl+D)',
       gpPost: '发布到作品墙', gpPostTooBig: '这个 GIF 即使缩小后也太大，无法发布。请试试更短或更简单的。',
-      gpRestored: '已恢复你上次的 GIF 项目。'
+      gpRestored: '已恢复你上次的 GIF 项目。',
+      aiAllowanceHour: '这一小时还可以生成 {n} 张',
+      aiAllowanceDay: '今天还可以生成 {n} 张',
+      aiErrRateHours: '已达到今天的使用上限，请约 {n} 小时后再试。',
+      aiErrCapacity: '今天的图片额度已用完，请稍后再试。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -881,7 +898,11 @@
       gpFontSerif: 'Serif', gpFontHand: 'Manuscrita',
       gpFontMono: 'Monoespaciada', gpDuplicateTitle: 'Duplicar capa (Ctrl+D)',
       gpPost: 'Publicar en la galería', gpPostTooBig: 'Este GIF es demasiado grande para la galería, incluso reducido. Prueba con uno más corto o más sencillo.',
-      gpRestored: 'Se restauró tu último proyecto de GIF.'
+      gpRestored: 'Se restauró tu último proyecto de GIF.',
+      aiAllowanceHour: 'Te quedan {n} imágenes esta hora',
+      aiAllowanceDay: 'Te quedan {n} imágenes hoy',
+      aiErrRateHours: 'Has alcanzado el límite de hoy. Inténtalo de nuevo en unas {n} h.',
+      aiErrCapacity: 'Aura ha agotado el presupuesto de imágenes de hoy. Inténtalo más tarde.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1042,7 +1063,11 @@
       gpFontSerif: 'Serif', gpFontHand: 'Manuscrite',
       gpFontMono: 'Chasse fixe', gpDuplicateTitle: 'Dupliquer le calque (Ctrl+D)',
       gpPost: 'Publier dans la galerie', gpPostTooBig: 'Ce GIF est trop lourd pour la galerie, même réduit. Essayez-en un plus court ou plus simple.',
-      gpRestored: 'Votre dernier projet GIF a été restauré.'
+      gpRestored: 'Votre dernier projet GIF a été restauré.',
+      aiAllowanceHour: 'Il vous reste {n} images cette heure',
+      aiAllowanceDay: 'Il vous reste {n} images aujourd’hui',
+      aiErrRateHours: 'Vous avez atteint la limite d’aujourd’hui. Réessayez dans environ {n} h.',
+      aiErrCapacity: 'Aura a épuisé le budget d’images du jour. Réessayez plus tard.'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1203,7 +1228,11 @@
       gpFontSerif: 'Serif', gpFontHand: 'Handschrift',
       gpFontMono: 'Monospace', gpDuplicateTitle: 'Ebene duplizieren (Strg+D)',
       gpPost: 'In der Galerie posten', gpPostTooBig: 'Dieses GIF ist selbst verkleinert zu groß für die Galerie. Versuche ein kürzeres oder einfacheres.',
-      gpRestored: 'Dein letztes GIF-Projekt wurde wiederhergestellt.'
+      gpRestored: 'Dein letztes GIF-Projekt wurde wiederhergestellt.',
+      aiAllowanceHour: 'Noch {n} Bilder in dieser Stunde',
+      aiAllowanceDay: 'Noch {n} Bilder heute',
+      aiErrRateHours: 'Du hast das Tageslimit erreicht. Versuche es in etwa {n} Std. erneut.',
+      aiErrCapacity: 'Aura hat das heutige Bilderkontingent aufgebraucht. Bitte versuche es später erneut.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1362,7 +1391,11 @@
       gpFontSerif: 'Serif', gpFontHand: 'A mano',
       gpFontMono: 'Monospazio', gpDuplicateTitle: 'Duplica livello (Ctrl+D)',
       gpPost: 'Pubblica nella galleria', gpPostTooBig: 'Questa GIF è troppo pesante per la galleria, anche rimpicciolita. Prova con una più corta o più semplice.',
-      gpRestored: 'Il tuo ultimo progetto GIF è stato ripristinato.'
+      gpRestored: 'Il tuo ultimo progetto GIF è stato ripristinato.',
+      aiAllowanceHour: 'Ti restano {n} immagini in quest’ora',
+      aiAllowanceDay: 'Ti restano {n} immagini oggi',
+      aiErrRateHours: 'Hai raggiunto il limite di oggi. Riprova tra circa {n} h.',
+      aiErrCapacity: 'Aura ha esaurito il budget di immagini di oggi. Riprova più tardi.'
     }
   };
 

@@ -332,8 +332,17 @@ MAX_LAYER_ELEMENTS = 4
 # each account gets an allowance (env-tunable). The counters live in memory,
 # which is fine for the single gunicorn worker this runs on. A layered picture
 # draws several images, and each one counts.
-AI_IMAGES_PER_HOUR = int(os.environ.get("AI_IMAGES_PER_HOUR", "30"))
-AI_IMAGES_PER_DAY = int(os.environ.get("AI_IMAGES_PER_DAY", "100"))
+# For now there is NO limit: every number below defaults to 0, which means "off".
+# To bring a limit back, set it on the server, e.g. AI_IMAGES_PER_HOUR=60,
+# AI_IMAGES_PER_DAY=300. The third one counts everybody together per day, so a flood
+# of new accounts can't run up the OpenAI bill however the per-account numbers are set.
+AI_IMAGES_PER_HOUR = int(os.environ.get("AI_IMAGES_PER_HOUR", "0"))
+AI_IMAGES_PER_DAY = int(os.environ.get("AI_IMAGES_PER_DAY", "0"))
+AI_IMAGES_PER_DAY_TOTAL = int(os.environ.get("AI_IMAGES_PER_DAY_TOTAL", "0"))
+# Accounts whose verified email is listed here (comma separated) skip every limit:
+# the owner's own account. Set it on the server (AI_UNLIMITED_EMAILS=me@example.com),
+# never in the code, because the repository is public.
+AI_UNLIMITED_EMAILS = {e.strip().lower() for e in os.environ.get("AI_UNLIMITED_EMAILS", "").split(",") if e.strip()}
 _ai_slots = threading.BoundedSemaphore(int(os.environ.get("AI_MAX_CONCURRENT", "6")))
 _image_calls = threading.BoundedSemaphore(int(os.environ.get("AI_MAX_IMAGE_CALLS", "10")))
 _http = requests.Session()  # keeps the TLS connection to OpenAI warm between images
@@ -342,6 +351,8 @@ IDENTITY_LOOKUP_URL = "https://identitytoolkit.googleapis.com/v1/accounts:lookup
 _verified_tokens = {}  # sha256(id token) -> (uid, valid until)
 _verified_lock = threading.Lock()
 _usage = defaultdict(deque)  # uid -> timestamps of recent generations
+_usage_total = deque()       # the same, for all accounts together
+_unlimited_uids = set()      # signed-in accounts that matched AI_UNLIMITED_EMAILS
 _usage_lock = threading.Lock()
 
 
@@ -387,6 +398,11 @@ def _verify_firebase_user(id_token):
     if not users or users[0].get("disabled") or not users[0].get("localId"):
         return None
     uid = users[0]["localId"]
+    # Only an email the account has really proven (Google sign-in, or a confirmed link)
+    # counts: anyone can type any address into an email/password sign-up.
+    owner = bool(users[0].get("emailVerified")) and str(users[0].get("email") or "").lower() in AI_UNLIMITED_EMAILS
+    with _usage_lock:
+        (_unlimited_uids.add if owner else _unlimited_uids.discard)(uid)
     with _verified_lock:
         if len(_verified_tokens) > 500:
             for stale in [k for k, v in _verified_tokens.items() if v[1] <= now]:
@@ -398,33 +414,76 @@ def _verify_firebase_user(id_token):
 def _claim_image_slots(uid, count=1):
     """Counts `count` generations against the account's allowance.
 
-    Returns (stamps, 0) when allowed, or ([], seconds_until_allowed)."""
+    Returns (stamps, 0, False) when allowed, or ([], seconds_until_allowed, capacity):
+    `capacity` is True when it is the all-accounts daily cap that said no."""
     now = time.time()
     with _usage_lock:
+        if uid in _unlimited_uids or not (AI_IMAGES_PER_HOUR or AI_IMAGES_PER_DAY or AI_IMAGES_PER_DAY_TOTAL):
+            return [now + i * 1e-6 for i in range(count)], 0, False
         stamps = _usage[uid]
         while stamps and now - stamps[0] >= 86400:
             stamps.popleft()
-        if len(stamps) + count > AI_IMAGES_PER_DAY:
+        if AI_IMAGES_PER_DAY and len(stamps) + count > AI_IMAGES_PER_DAY:
             index = min(len(stamps) - 1, max(0, len(stamps) + count - AI_IMAGES_PER_DAY - 1))
-            return [], int(86400 - (now - stamps[index])) + 1 if stamps else 86400
+            return [], int(86400 - (now - stamps[index])) + 1 if stamps else 86400, False
         recent = [s for s in stamps if now - s < 3600]
-        if len(recent) + count > AI_IMAGES_PER_HOUR:
+        if AI_IMAGES_PER_HOUR and len(recent) + count > AI_IMAGES_PER_HOUR:
             index = min(len(recent) - 1, max(0, len(recent) + count - AI_IMAGES_PER_HOUR - 1))
-            return [], int(3600 - (now - recent[index])) + 1 if recent else 3600
+            return [], int(3600 - (now - recent[index])) + 1 if recent else 3600, False
+        if AI_IMAGES_PER_DAY_TOTAL:
+            while _usage_total and now - _usage_total[0] >= 86400:
+                _usage_total.popleft()
+            if len(_usage_total) + count > AI_IMAGES_PER_DAY_TOTAL:
+                index = min(len(_usage_total) - 1, max(0, len(_usage_total) + count - AI_IMAGES_PER_DAY_TOTAL - 1))
+                return [], int(86400 - (now - _usage_total[index])) + 1 if _usage_total else 86400, True
         # Distinct values, so each one can be refunded on its own.
         claimed = [now + i * 1e-6 for i in range(count)]
         stamps.extend(claimed)
-        return claimed, 0
+        _usage_total.extend(claimed)
+        return claimed, 0, False
 
 
 def _release_image_slots(uid, claimed):
     """Generations that failed shouldn't use up the account's allowance."""
     with _usage_lock:
         for stamp in claimed:
-            try:
-                _usage[uid].remove(stamp)
-            except ValueError:
-                pass
+            for stamps in (_usage[uid], _usage_total):
+                try:
+                    stamps.remove(stamp)
+                except ValueError:
+                    pass
+
+
+def _allowance(uid):
+    """What the account may still draw: {unlimited} or {left, limit, scope, reset_in}.
+
+    `scope` is the tighter of the two per-account limits ("hour" or "day"); `reset_in` is the
+    seconds until one more image is allowed (0 while some are left). With no per-account
+    limit (the shared one doesn't show up in a personal counter) it is just {unlimited}."""
+    if uid in _unlimited_uids or not (AI_IMAGES_PER_HOUR or AI_IMAGES_PER_DAY):
+        return {"unlimited": True}
+    now = time.time()
+    with _usage_lock:
+        stamps = _usage[uid]
+        while stamps and now - stamps[0] >= 86400:
+            stamps.popleft()
+        recent = [s for s in stamps if now - s < 3600]
+        big = 1 << 30
+        left_hour = max(0, AI_IMAGES_PER_HOUR - len(recent)) if AI_IMAGES_PER_HOUR else big
+        left_day = max(0, AI_IMAGES_PER_DAY - len(stamps)) if AI_IMAGES_PER_DAY else big
+        if left_day < left_hour:
+            left, limit, scope = left_day, AI_IMAGES_PER_DAY, "day"
+            reset = int(86400 - (now - stamps[0])) + 1 if stamps and not left else 0
+        else:
+            left, limit, scope = left_hour, AI_IMAGES_PER_HOUR, "hour"
+            reset = int(3600 - (now - recent[0])) + 1 if recent and not left else 0
+    return {"unlimited": False, "left": left, "limit": limit, "scope": scope, "reset_in": reset}
+
+
+def _limit_error(wait, capacity=False):
+    if capacity:
+        return _ai_error("capacity", "Aura has used up today's image budget. Try again later.", 429, retry_after=wait)
+    return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
 
 
 def _ai_error(code, message, status, **extra):
@@ -595,6 +654,15 @@ def _image_b64(response):
         return None
 
 
+@app.route("/api/allowance")
+def ai_allowance():
+    """How many images the signed-in account may still draw (for the little counter)."""
+    uid, failure = _authenticate()
+    if failure:
+        return failure
+    return jsonify(_allowance(uid))
+
+
 @app.route("/api/generate", methods=["POST"])
 def generate_image():
     uid, failure = _authenticate()
@@ -615,9 +683,9 @@ def generate_image():
     if not instruction and not reference:
         return _ai_error("empty", "Write a prompt first.", 400)
 
-    claimed, wait = _claim_image_slots(uid, 1)
+    claimed, wait, capacity = _claim_image_slots(uid, 1)
     if not claimed:
-        return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
+        return _limit_error(wait, capacity)
     if not _ai_slots.acquire(blocking=False):
         _release_image_slots(uid, claimed)
         return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
@@ -637,7 +705,8 @@ def generate_image():
 
         seconds = time.time() - started
         print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {'edit' if reference else 'text'} {seconds:.1f}s")
-        return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1))
+        return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1),
+                       allowance=_allowance(uid))
     except requests.RequestException as exc:
         print(f"[image] request failed: {exc!r}")
         _release_image_slots(uid, claimed)
@@ -795,9 +864,9 @@ def generate_layers():
 
     # The plan decides how many images this takes; hold the most it could be
     # for now and hand back what turns out not to be needed.
-    claimed, wait = _claim_image_slots(uid, 1 + MAX_LAYER_ELEMENTS)
+    claimed, wait, capacity = _claim_image_slots(uid, 1 + MAX_LAYER_ELEMENTS)
     if not claimed:
-        return _ai_error("rate_limited", "You've reached the limit for now.", 429, retry_after=wait)
+        return _limit_error(wait, capacity)
     if not _ai_slots.acquire(blocking=False):
         _release_image_slots(uid, claimed)
         return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
@@ -869,6 +938,7 @@ def generate_layers():
             elements=elements,
             model=model,
             seconds=round(seconds, 1),
+            allowance=_allowance(uid),
         )
     finally:
         _ai_slots.release()
