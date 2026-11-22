@@ -12,6 +12,7 @@
   const postBtn = $('aiPostBtn');
   const postLabel = $('aiPostLabel');
   const deleteBtn = $('aiDeleteBtn');
+  const clearAllBtn = $('aiClearAll');
   const historyWrap = $('aiHistoryWrap');
   const historyEl = $('aiHistory');
   const panel = $('aiPanel');
@@ -348,6 +349,8 @@
     historyWrap.hidden = history.length === 0;
     historyEl.textContent = '';
     history.forEach((item) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ai-thumb-wrap';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ai-thumb' + (current && current.id === item.id ? ' active' : '') + (item.id === freshId ? ' fresh' : '');
@@ -358,7 +361,19 @@
       img.alt = '';
       btn.appendChild(img);
       btn.addEventListener('click', () => openItem(item));
-      historyEl.appendChild(btn);
+      // A small x on every picture: remove it without opening it first.
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'ai-thumb-x';
+      x.title = t('aiDeleteTitle');
+      x.setAttribute('aria-label', t('aiDeleteTitle'));
+      x.innerHTML = '<span class="material-symbols-outlined">close</span>';
+      x.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removePicture(item);
+      });
+      wrap.append(btn, x);
+      historyEl.appendChild(wrap);
     });
   }
 
@@ -452,7 +467,7 @@
       const tx = db.transaction(['meta', 'full'], 'readwrite');
       tx.objectStore('meta').put({
         key, uid: user.uid, id: item.id, createdAt: item.createdAt, prompt: item.prompt, style: item.style,
-        ratio: item.ratio, quality: item.quality, posted: !!item.posted, thumb: item.thumb,
+        ratio: item.ratio, quality: item.quality, posted: !!item.posted, postId: item.postId || '', thumb: item.thumb,
         hasLayers: !!(layers && layers.length)
       });
       if (full && url) {
@@ -464,7 +479,7 @@
       }
       await transactionDone(tx);
       // Older pictures beyond the limit go (keys sort by time: ids are millisecond clocks).
-      const range = IDBKeyRange.bound(user.uid + '/', user.uid + '/￿');
+      const range = IDBKeyRange.bound(user.uid + '/', user.uid + '/\uffff');
       const keys = await requestResult(db.transaction('meta').objectStore('meta').getAllKeys(range));
       if (keys.length > MAX_HISTORY) {
         const drop = db.transaction(['meta', 'full'], 'readwrite');
@@ -515,7 +530,7 @@
 
   async function loadHistory(uid) {
     const db = await openDb();
-    const range = IDBKeyRange.bound(uid + '/', uid + '/￿');
+    const range = IDBKeyRange.bound(uid + '/', uid + '/\uffff');
     const records = await requestResult(db.transaction('meta').objectStore('meta').getAll(range));
     return records
       .filter((r) => r && typeof r.id === 'string' && isDataImage(r.thumb))
@@ -528,7 +543,8 @@
         style: String(r.style || ''),
         ratio: RATIOS[r.ratio] ? r.ratio : 'landscape',
         quality: r.quality === 'detailed' ? 'detailed' : 'standard',
-        posted: !!r.posted
+        posted: !!r.posted,
+        postId: typeof r.postId === 'string' ? r.postId : ''
       }))
       .sort(sortNewest)
       .slice(0, MAX_HISTORY);
@@ -880,7 +896,7 @@
     postBtn.disabled = true;
     window.showToast(t('postingStatus'), '');
     try {
-      await firebase.firestore().collection('posts').add({
+      const postRef = await firebase.firestore().collection('posts').add({
         authorUid: user.uid,
         authorEmail: user.email || '',
         imageUrl: await postImage(item.url),
@@ -890,6 +906,7 @@
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       item.posted = true;
+      item.postId = postRef.id;
       saveItem(item, false);
       if (current === item) updatePostButton();
       window.showToast(t('postedStatus'), 'success');
@@ -899,22 +916,57 @@
     }
   });
 
-  // Removes the picture on show from the saved pictures.
-  deleteBtn.addEventListener('click', async () => {
-    const item = current;
+  // Back to the empty page when no picture is left.
+  function showEmptyPage() {
+    layerBar.hidden = true;
+    gifBtn.hidden = true;
+    showCurrentOrEmpty();
+    renderHistory();
+  }
+
+  // Removes a picture from the saved pictures (asking first). If it was posted to the
+  // gallery, it also asks whether to take the post down.
+  async function removePicture(item) {
     if (!item || busy || !confirm(t('aiDeleteConfirm'))) return;
+    const alsoPost = !!item.postId && confirm(t('aiDeleteAlsoPost'));
+    const wasOnShow = current === item;
     history = history.filter((h) => h !== item);
-    current = null;
+    if (wasOnShow) current = null;
     await removeSaved(item);
-    if (history.length) {
-      await openItem(history[0]);
-    } else {
-      layerBar.hidden = true;
-      gifBtn.hidden = true;
-      showCurrentOrEmpty();
-      renderHistory();
+    if (alsoPost) {
+      try {
+        await firebase.firestore().collection('posts').doc(item.postId).delete();
+        window.showToast(t('postDeleted'), 'success');
+      } catch (err) { /* the post is already gone, or isn't yours to remove */ }
     }
-  });
+    if (wasOnShow && history.length) await openItem(history[0]);
+    else if (!history.length) showEmptyPage();
+    else renderHistory();
+  }
+
+  // Everything saved on this device goes (pictures already in the gallery stay there).
+  async function removeAllPictures() {
+    if (!history.length || busy || !confirm(t('aiDeleteAllConfirm'))) return;
+    history = [];
+    current = null;
+    const user = firebase.auth().currentUser;
+    if (user) {
+      try {
+        const db = await openDb();
+        const range = IDBKeyRange.bound(user.uid + '/', user.uid + '/\uffff');
+        const tx = db.transaction(['meta', 'full'], 'readwrite');
+        tx.objectStore('meta').delete(range);
+        tx.objectStore('full').delete(range);
+        await transactionDone(tx);
+      } catch (err) {
+        console.warn('Could not remove the saved pictures:', err);
+      }
+    }
+    showEmptyPage();
+  }
+
+  deleteBtn.addEventListener('click', () => removePicture(current));
+  clearAllBtn.addEventListener('click', removeAllPictures);
 
   document.addEventListener('aura-lang-changed', () => {
     if (busy) tick();

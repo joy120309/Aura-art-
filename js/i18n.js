@@ -85,7 +85,8 @@
     'aiDeletePicture', 'aiDeleteTitle', 'aiDeleteConfirm',
     'textureLabel', 'textureAmount', 'textureScale', 'texture_none', 'texture_paper',
     'texture_canvas', 'texture_grain', 'texture_chalk', 'texture_watercolor', 'texture_stipple',
-    'texture_halftone', 'texture_kraft'
+    'texture_halftone', 'texture_kraft',
+    'aiDeleteAll', 'aiDeleteAllConfirm', 'aiDeleteAlsoPost', 'postDeleteBtn', 'postDeleteConfirm', 'postDeleted'
   ];
 
   const DICT = {
@@ -269,7 +270,13 @@
       textureLabel: 'Texture', textureAmount: 'Strength', textureScale: 'Size',
       texture_none: 'None', texture_paper: 'Paper', texture_canvas: 'Canvas',
       texture_grain: 'Film grain', texture_chalk: 'Chalk', texture_watercolor: 'Watercolor',
-      texture_stipple: 'Stipple', texture_halftone: 'Halftone', texture_kraft: 'Cardboard'
+      texture_stipple: 'Stipple', texture_halftone: 'Halftone', texture_kraft: 'Cardboard',
+      aiDeleteAll: 'Delete all',
+      aiDeleteAllConfirm: "Delete all your saved pictures from this device? Pictures you posted to the gallery stay there. This can't be undone.",
+      aiDeleteAlsoPost: 'This picture is also posted in the gallery. Remove it from the gallery too?',
+      postDeleteBtn: 'Delete',
+      postDeleteConfirm: "Delete this post from the gallery? It can't be brought back.",
+      postDeleted: 'Post deleted.'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -437,7 +444,13 @@
       textureLabel: '텍스처', textureAmount: '강도', textureScale: '크기',
       texture_none: '없음', texture_paper: '종이', texture_canvas: '캔버스 천',
       texture_grain: '필름 그레인', texture_chalk: '분필', texture_watercolor: '수채화',
-      texture_stipple: '점묘', texture_halftone: '하프톤', texture_kraft: '크라프트 종이'
+      texture_stipple: '점묘', texture_halftone: '하프톤', texture_kraft: '크라프트 종이',
+      aiDeleteAll: '모두 지우기',
+      aiDeleteAllConfirm: '이 기기에 저장된 그림을 모두 삭제할까요? 갤러리에 올린 그림은 그대로 남아요. 되돌릴 수 없어요.',
+      aiDeleteAlsoPost: '이 그림은 갤러리에도 올라가 있어요. 갤러리에서도 삭제할까요?',
+      postDeleteBtn: '삭제',
+      postDeleteConfirm: '갤러리에서 이 게시물을 삭제할까요? 되돌릴 수 없어요.',
+      postDeleted: '게시물을 삭제했어요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -604,7 +617,13 @@
       textureLabel: 'テクスチャ', textureAmount: '強さ', textureScale: 'サイズ',
       texture_none: 'なし', texture_paper: '紙', texture_canvas: 'キャンバス',
       texture_grain: 'フィルムグレイン', texture_chalk: 'チョーク', texture_watercolor: '水彩',
-      texture_stipple: '点描', texture_halftone: 'ハーフトーン', texture_kraft: 'クラフト紙'
+      texture_stipple: '点描', texture_halftone: 'ハーフトーン', texture_kraft: 'クラフト紙',
+      aiDeleteAll: 'すべて削除',
+      aiDeleteAllConfirm: 'この端末に保存した作品をすべて削除しますか？ギャラリーに投稿した作品はそのまま残ります。元に戻せません。',
+      aiDeleteAlsoPost: 'この作品はギャラリーにも投稿されています。ギャラリーからも削除しますか？',
+      postDeleteBtn: '削除',
+      postDeleteConfirm: 'ギャラリーからこの投稿を削除しますか？元に戻せません。',
+      postDeleted: '投稿を削除しました。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -770,7 +789,13 @@
       textureLabel: '纹理', textureAmount: '强度', textureScale: '大小',
       texture_none: '无', texture_paper: '纸张', texture_canvas: '画布',
       texture_grain: '胶片颗粒', texture_chalk: '粉笔', texture_watercolor: '水彩',
-      texture_stipple: '点彩', texture_halftone: '半色调', texture_kraft: '牛皮纸'
+      texture_stipple: '点彩', texture_halftone: '半色调', texture_kraft: '牛皮纸',
+      aiDeleteAll: '全部删除',
+      aiDeleteAllConfirm: '要删除此设备上保存的所有作品吗？已发布到作品墙的作品会保留。删除后无法恢复。',
+      aiDeleteAlsoPost: '这张图也发布在作品墙上。要一并从作品墙删除吗？',
+      postDeleteBtn: '删除',
+      postDeleteConfirm: '要从作品墙删除这条帖子吗？删除后无法恢复。',
+      postDeleted: '帖子已删除。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -941,7 +966,13 @@
       textureLabel: 'Textura', textureAmount: 'Intensidad', textureScale: 'Tamaño',
       texture_none: 'Ninguna', texture_paper: 'Papel', texture_canvas: 'Lienzo',
       texture_grain: 'Grano de película', texture_chalk: 'Tiza', texture_watercolor: 'Acuarela',
-      texture_stipple: 'Punteado', texture_halftone: 'Semitono', texture_kraft: 'Cartón kraft'
+      texture_stipple: 'Punteado', texture_halftone: 'Semitono', texture_kraft: 'Cartón kraft',
+      aiDeleteAll: 'Borrar todo',
+      aiDeleteAllConfirm: '¿Borrar todas tus imágenes guardadas en este dispositivo? Las que publicaste en la galería se quedan allí. No se puede deshacer.',
+      aiDeleteAlsoPost: 'Esta imagen también está publicada en la galería. ¿Quitarla de la galería también?',
+      postDeleteBtn: 'Eliminar',
+      postDeleteConfirm: '¿Eliminar esta publicación de la galería? No se puede recuperar.',
+      postDeleted: 'Publicación eliminada.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1113,7 +1144,13 @@
       textureLabel: 'Texture', textureAmount: 'Intensité', textureScale: 'Taille',
       texture_none: 'Aucune', texture_paper: 'Papier', texture_canvas: 'Toile',
       texture_grain: 'Grain argentique', texture_chalk: 'Craie', texture_watercolor: 'Aquarelle',
-      texture_stipple: 'Pointillé', texture_halftone: 'Trame', texture_kraft: 'Carton kraft'
+      texture_stipple: 'Pointillé', texture_halftone: 'Trame', texture_kraft: 'Carton kraft',
+      aiDeleteAll: 'Tout supprimer',
+      aiDeleteAllConfirm: 'Supprimer toutes vos images enregistrées sur cet appareil ? Celles publiées dans la galerie y restent. Action irréversible.',
+      aiDeleteAlsoPost: 'Cette image est aussi publiée dans la galerie. La retirer de la galerie aussi ?',
+      postDeleteBtn: 'Supprimer',
+      postDeleteConfirm: 'Supprimer cette publication de la galerie ? Elle ne pourra pas être récupérée.',
+      postDeleted: 'Publication supprimée.'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1285,7 +1322,13 @@
       textureLabel: 'Textur', textureAmount: 'Stärke', textureScale: 'Größe',
       texture_none: 'Keine', texture_paper: 'Papier', texture_canvas: 'Leinwand',
       texture_grain: 'Filmkorn', texture_chalk: 'Kreide', texture_watercolor: 'Aquarell',
-      texture_stipple: 'Punktiert', texture_halftone: 'Raster', texture_kraft: 'Kraftpapier'
+      texture_stipple: 'Punktiert', texture_halftone: 'Raster', texture_kraft: 'Kraftpapier',
+      aiDeleteAll: 'Alle löschen',
+      aiDeleteAllConfirm: 'Alle auf diesem Gerät gespeicherten Bilder löschen? Bilder, die du in der Galerie gepostet hast, bleiben dort. Das lässt sich nicht rückgängig machen.',
+      aiDeleteAlsoPost: 'Dieses Bild ist auch in der Galerie gepostet. Auch aus der Galerie entfernen?',
+      postDeleteBtn: 'Löschen',
+      postDeleteConfirm: 'Diesen Beitrag aus der Galerie löschen? Er lässt sich nicht wiederherstellen.',
+      postDeleted: 'Beitrag gelöscht.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1455,7 +1498,13 @@
       textureLabel: 'Texture', textureAmount: 'Intensità', textureScale: 'Dimensione',
       texture_none: 'Nessuna', texture_paper: 'Carta', texture_canvas: 'Tela',
       texture_grain: 'Grana pellicola', texture_chalk: 'Gesso', texture_watercolor: 'Acquerello',
-      texture_stipple: 'Puntinato', texture_halftone: 'Mezzetinte', texture_kraft: 'Cartone kraft'
+      texture_stipple: 'Puntinato', texture_halftone: 'Mezzetinte', texture_kraft: 'Cartone kraft',
+      aiDeleteAll: 'Elimina tutto',
+      aiDeleteAllConfirm: 'Eliminare tutte le immagini salvate su questo dispositivo? Quelle pubblicate nella galleria restano lì. Non si può annullare.',
+      aiDeleteAlsoPost: 'Questa immagine è anche pubblicata nella galleria. Rimuoverla anche dalla galleria?',
+      postDeleteBtn: 'Elimina',
+      postDeleteConfirm: 'Eliminare questo post dalla galleria? Non si può recuperare.',
+      postDeleted: 'Post eliminato.'
     }
   };
 

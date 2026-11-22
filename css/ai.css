@@ -158,6 +158,13 @@
 
 .ai-history { margin-top: 30px; }
 .ai-history[hidden] { display: none; }
+.ai-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.ai-history-head h2 { margin: 0; }
+.ai-clear-all { height: 28px; padding: 0 10px; font-size: 12px; color: var(--text-faint); }
+.ai-clear-all .material-symbols-outlined { font-size: 16px; }
+.ai-clear-all:hover { color: var(--danger); background: rgba(215, 0, 21, 0.08); }
+.ai-actions .ai-delete { color: var(--danger); }
+.ai-actions .ai-delete:hover { background: rgba(215, 0, 21, 0.08); color: var(--danger); }
 .ai-history h2,
 .ai-layerbar h2 {
   margin: 0 0 12px;
@@ -189,6 +196,29 @@
 .ai-thumb:hover { transform: translateY(-2px); background: var(--bg-2); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--border-soft); }
 .ai-thumb.active { box-shadow: 0 0 0 3px var(--accent); }
 .ai-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* the small x that removes a picture straight from the strip */
+.ai-thumb-wrap { position: relative; flex: none; }
+.ai-thumb-x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  opacity: 0;
+  transform: scale(.85);
+  transition: opacity .15s ease, transform .15s ease, background-color .15s ease;
+}
+.ai-thumb-x .material-symbols-outlined { font-size: 14px; }
+.ai-thumb-wrap:hover .ai-thumb-x,
+.ai-thumb-x:focus-visible { opacity: 1; transform: none; }
+.ai-thumb-x:hover { background: var(--danger); }
+@media (hover: none) { .ai-thumb-x { opacity: 1; transform: none; } }
 
 /* ---------- Control panel ---------- */
 .ai-panel {

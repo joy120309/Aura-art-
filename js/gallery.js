@@ -200,8 +200,15 @@
     }
   }
 
+  // Your own posts can be deleted from here (Firestore only lets the author do it).
+  const detailDeleteBtn = document.getElementById('postDetailDeleteBtn');
+  let currentPostData = null;
+
   async function openDetail(id, data) {
     currentPostId = id;
+    currentPostData = data;
+    const me = firebase.auth().currentUser;
+    detailDeleteBtn.classList.toggle('hidden', !(me && data.authorUid === me.uid));
     detailImage.src = data.imageUrl;
     detailAuthor.textContent = authorName(data.authorEmail);
     detailAiBadge.classList.toggle('hidden', !data.usedAI);
@@ -219,6 +226,31 @@
   detailLikeBtn.addEventListener('click', () => {
     if (!currentPostId) return;
     toggleLike(currentPostId, detailLikeBtn, detailLikeCount);
+  });
+
+  detailDeleteBtn.addEventListener('click', async () => {
+    const id = currentPostId;
+    const data = currentPostData;
+    const me = firebase.auth().currentUser;
+    if (!id || !data || !me || data.authorUid !== me.uid) return;
+    if (!confirm(t('postDeleteConfirm'))) return;
+    detailDeleteBtn.disabled = true;
+    try {
+      await firebase.firestore().collection('posts').doc(id).delete();
+      // Take its card off the wall (the grid cards carry no id, so match the picture).
+      const card = Array.from(grid.querySelectorAll('.post-card')).find((c) => {
+        const img = c.querySelector('img');
+        return img && img.src === data.imageUrl;
+      });
+      if (card) card.remove();
+      currentPostId = null;
+      modal.classList.add('hidden');
+      window.showToast(t('postDeleted'), 'success');
+    } catch (err) {
+      window.showToast(t('statusErrorPrefix') + err.message, 'error');
+    } finally {
+      detailDeleteBtn.disabled = false;
+    }
   });
 
   commentForm.addEventListener('submit', async (e) => {
