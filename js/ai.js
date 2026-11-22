@@ -36,6 +36,7 @@
   const layerChips = $('aiLayerChips');
   const studioBtn = $('aiStudioBtn');
   const gifBtn = $('aiGifBtn');
+  const splitBtn = $('aiSplitBtn');
   const addRow = $('aiAddRow');
   const addToggle = $('aiAdd');
   const addHint = $('aiAddHint');
@@ -203,16 +204,22 @@
     savePrefs();
   }
 
-  // With a starting image, the layers are cut from that picture; adding to a picture and
-  // splitting into layers exclude each other.
+  // With a starting image, the layers are cut from that picture. Adding to a picture and
+  // splitting into layers exclude each other: switching one on switches the other off, so
+  // neither switch is ever dead (a greyed-out switch with no reason looked like a bug).
   function updateLayersAvailability() {
-    const blocked = adding();
-    layersToggle.disabled = blocked;
-    layersRow.classList.toggle('disabled', blocked);
-    if (blocked) setLayersMode(false);
+    layersToggle.disabled = false;
+    layersRow.classList.remove('disabled');
+    if (adding()) setLayersMode(false);
   }
 
-  layersToggle.addEventListener('change', () => setLayersMode(layersToggle.checked));
+  layersToggle.addEventListener('change', () => {
+    if (layersToggle.checked && addOn) {        // asking for layers while "Add" is on: layers win
+      addOn = false;
+      applyAddMode();
+    }
+    setLayersMode(layersToggle.checked);
+  });
 
   // The extra line under the switch that says what happens to a starting picture.
   const layersPicHint = $('aiLayersPicHint');
@@ -456,6 +463,7 @@
     });
     renderLayerChips(item);
     gifBtn.hidden = false;
+    splitBtn.hidden = !!(item.layers && item.layers.length);    // a layered picture is split already
     renderHistory(animate ? item.id : null);
     applyAddMode();           // there is a picture to add to now
   }
@@ -823,19 +831,29 @@
   }
 
   // ---------- Generate ----------
-  async function generate() {
+  // `opts.split`: a finished picture to cut into layers (the picture's own "Split into layers"
+  // button); it needs no prompt, and keeps the picture's own style.
+  async function generate(opts = {}) {
     if (busy) return;
-    const addTo = adding() ? addBase() : null;   // the picture the prompt adds to, when it adds
-    const layered = layersOn && !addTo;          // (from the starting picture, if there is one)
+    const splitOf = opts.split || null;
+    const addTo = !splitOf && adding() ? addBase() : null;   // the picture the prompt adds to, when it adds
+    const layered = !!splitOf || (layersOn && !addTo);       // (from the starting picture, if there is one)
     // An addition keeps the picture's own shape and style.
-    const request = { prompt: promptEl.value.trim(), theme: addTo ? '' : styleEl.value, ratio: addTo ? addTo.ratio : ratio, quality };
-    if (!request.prompt && (!reference || addTo)) {
+    const request = {
+      prompt: splitOf ? '' : promptEl.value.trim(),
+      theme: splitOf || addTo ? '' : styleEl.value,
+      ratio: addTo ? addTo.ratio : ratio,
+      quality
+    };
+    if (!splitOf && !request.prompt && (!reference || addTo)) {
       setStatus(t('aiErrEmpty'), 'error');
       promptEl.focus();
       return;
     }
+    // Layered pictures are always landscape, whatever the format setting says.
+    const trimmed = !!splitOf && !!current && current.ratio !== 'landscape';
     setStatus('', '');
-    setBusy(true, layered, request.ratio);
+    setBusy(true, layered, layered ? 'landscape' : request.ratio);
 
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -844,7 +862,8 @@
       const token = await user.getIdToken();
 
       // Layers fill the studio's 3:2 canvas, so a starting picture of another shape is trimmed to it first.
-      const layerPicture = layered && reference ? await cropToCanvasShape(reference) : undefined;
+      const layerPicture = splitOf ? await cropToCanvasShape(splitOf)
+        : layered && reference ? await cropToCanvasShape(reference) : undefined;
 
       let response;
       try {
@@ -890,6 +909,7 @@
       setBusy(false);
       show(item);
       if (addTo && addTo.fromUpload) clearReference();     // the new picture is what the next addition goes onto
+      if (trimmed) window.showToast(t('aiLayersFromPic'), '');    // "...the picture is trimmed to landscape"
       if (window.matchMedia('(max-width: 980px)').matches) {
         frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -903,7 +923,12 @@
     }
   }
 
-  generateBtn.addEventListener('click', generate);
+  generateBtn.addEventListener('click', () => generate());
+  // Cut the picture on show into layers: its main subjects on their own layers over an empty
+  // background, in one click (no switches to set first).
+  splitBtn.addEventListener('click', () => {
+    if (current && !busy) generate({ split: current.url });
+  });
   promptEl.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
