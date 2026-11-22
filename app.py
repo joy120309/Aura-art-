@@ -555,6 +555,18 @@ def _image_prompt(instruction, theme, has_reference):
     return " ".join(parts)
 
 
+def _add_prompt(instruction):
+    """"Add to this picture": the attached picture stays as it is, only the addition is new."""
+    return (
+        "Edit the attached picture by ADDING to it. Keep everything that is already in the picture exactly as it "
+        "is: the same composition, framing, subjects, colors, lighting, art style and every existing detail. Do "
+        "not remove, move, resize, redraw or restyle anything that is already there. Only add the following, drawn "
+        "in the picture's own art style, perspective and lighting so that it looks like it was always part of the "
+        "scene: " + _sentence(instruction) + " Unless the request asks for text, include no text, captions, "
+        "borders, frames or watermarks."
+    )
+
+
 def _request_image(model, prompt, ratio, quality_key, reference=None, transparent=False):
     flexible = model.startswith("gpt-image-2")
     fields = {
@@ -680,7 +692,11 @@ def generate_image():
             reference = _decode_reference(str(data["image"]))
         except ValueError:
             return _ai_error("bad_image", "That image couldn't be used. Try a PNG, JPEG or WebP.", 400)
-    if not instruction and not reference:
+    # "Add to this picture": the picture comes along and only what the prompt says is added to it.
+    adding = data.get("mode") == "add"
+    if adding and not reference:
+        return _ai_error("bad_image", "There is no picture to add to.", 400)
+    if not instruction and (adding or not reference):
         return _ai_error("empty", "Write a prompt first.", 400)
 
     claimed, wait, capacity = _claim_image_slots(uid, 1)
@@ -691,7 +707,7 @@ def generate_image():
         return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
 
     try:
-        prompt = _image_prompt(instruction, theme, bool(reference))
+        prompt = _add_prompt(instruction) if adding else _image_prompt(instruction, theme, bool(reference))
         started = time.time()
         response, model = _generate_with_fallback(prompt, ratio, quality_key, reference)
         if response is None or response.status_code != 200:
@@ -704,7 +720,8 @@ def generate_image():
             return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
 
         seconds = time.time() - started
-        print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {'edit' if reference else 'text'} {seconds:.1f}s")
+        kind = "add" if adding else "edit" if reference else "text"
+        print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {kind} {seconds:.1f}s")
         return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1),
                        allowance=_allowance(uid))
     except requests.RequestException as exc:

@@ -121,8 +121,10 @@
       }
     },
     // Film grain: neutral grey noise, so it lightens and darkens in equal measure.
+    // Hard light (not overlay): overlay leaves pure white and pure black untouched, so on a
+    // plain white sheet the grain would not show at all.
     grain: {
-      mode: 'overlay',
+      mode: 'hard-light',
       build() {
         const random = rng(31);
         return tileFrom((i, p) => {

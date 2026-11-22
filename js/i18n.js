@@ -86,7 +86,9 @@
     'textureLabel', 'textureAmount', 'textureScale', 'texture_none', 'texture_paper',
     'texture_canvas', 'texture_grain', 'texture_chalk', 'texture_watercolor', 'texture_stipple',
     'texture_halftone', 'texture_kraft',
-    'aiDeleteAll', 'aiDeleteAllConfirm', 'aiDeleteAlsoPost', 'postDeleteBtn', 'postDeleteConfirm', 'postDeleted'
+    'aiDeleteAll', 'aiDeleteAllConfirm', 'aiDeleteAlsoPost', 'postDeleteBtn', 'postDeleteConfirm', 'postDeleted',
+    'textureEmptyHint',
+    'aiAddLabel', 'aiAddHint', 'aiAddHintNone', 'aiAddPrompt', 'aiAddPlaceholder', 'aiAddGenerate'
   ];
 
   const DICT = {
@@ -276,7 +278,14 @@
       aiDeleteAlsoPost: 'This picture is also posted in the gallery. Remove it from the gallery too?',
       postDeleteBtn: 'Delete',
       postDeleteConfirm: "Delete this post from the gallery? It can't be brought back.",
-      postDeleted: 'Post deleted.'
+      postDeleted: 'Post deleted.',
+      textureEmptyHint: 'This layer is empty. The texture will show on whatever you draw on it.',
+      aiAddLabel: 'Add to this picture',
+      aiAddHint: 'Keeps the picture you see and only adds what you write.',
+      aiAddHintNone: 'Make or open a picture first, then you can add to it.',
+      aiAddPrompt: 'What should I add?',
+      aiAddPlaceholder: 'For example: a rainbow over the hills, or a small boat on the lake…',
+      aiAddGenerate: 'Add to picture'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -450,7 +459,14 @@
       aiDeleteAlsoPost: '이 그림은 갤러리에도 올라가 있어요. 갤러리에서도 삭제할까요?',
       postDeleteBtn: '삭제',
       postDeleteConfirm: '갤러리에서 이 게시물을 삭제할까요? 되돌릴 수 없어요.',
-      postDeleted: '게시물을 삭제했어요.'
+      postDeleted: '게시물을 삭제했어요.',
+      textureEmptyHint: '이 레이어가 비어 있어요. 텍스처는 이 레이어에 그린 부분에 나타나요.',
+      aiAddLabel: '이 그림에 추가하기',
+      aiAddHint: '지금 보이는 그림은 그대로 두고, 적은 것만 더해요.',
+      aiAddHintNone: '먼저 그림을 만들거나 열어 주세요. 그러면 거기에 추가할 수 있어요.',
+      aiAddPrompt: '무엇을 추가할까요?',
+      aiAddPlaceholder: '예: 언덕 위의 무지개, 호수 위의 작은 배…',
+      aiAddGenerate: '그림에 추가하기'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -623,7 +639,14 @@
       aiDeleteAlsoPost: 'この作品はギャラリーにも投稿されています。ギャラリーからも削除しますか？',
       postDeleteBtn: '削除',
       postDeleteConfirm: 'ギャラリーからこの投稿を削除しますか？元に戻せません。',
-      postDeleted: '投稿を削除しました。'
+      postDeleted: '投稿を削除しました。',
+      textureEmptyHint: 'このレイヤーは空です。テクスチャは、このレイヤーに描いた部分に表示されます。',
+      aiAddLabel: 'この絵に追加する',
+      aiAddHint: '今見えている絵はそのまま残し、書いたものだけを描き足します。',
+      aiAddHintNone: 'まず絵を作るか開いてください。そこに描き足せます。',
+      aiAddPrompt: '何を追加しますか？',
+      aiAddPlaceholder: '例：丘の上の虹、湖に浮かぶ小さなボート…',
+      aiAddGenerate: '絵に追加する'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -795,7 +818,14 @@
       aiDeleteAlsoPost: '这张图也发布在作品墙上。要一并从作品墙删除吗？',
       postDeleteBtn: '删除',
       postDeleteConfirm: '要从作品墙删除这条帖子吗？删除后无法恢复。',
-      postDeleted: '帖子已删除。'
+      postDeleted: '帖子已删除。',
+      textureEmptyHint: '这个图层还是空的。纹理会显示在你在该图层上绘制的内容上。',
+      aiAddLabel: '在这幅画上添加',
+      aiAddHint: '保留你现在看到的画面，只添加你写的内容。',
+      aiAddHintNone: '请先生成或打开一幅画，然后就可以在上面添加内容。',
+      aiAddPrompt: '要添加什么？',
+      aiAddPlaceholder: '例如：山丘上的彩虹、湖面上的小船…',
+      aiAddGenerate: '添加到画中'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -972,7 +1002,14 @@
       aiDeleteAlsoPost: 'Esta imagen también está publicada en la galería. ¿Quitarla de la galería también?',
       postDeleteBtn: 'Eliminar',
       postDeleteConfirm: '¿Eliminar esta publicación de la galería? No se puede recuperar.',
-      postDeleted: 'Publicación eliminada.'
+      postDeleted: 'Publicación eliminada.',
+      textureEmptyHint: 'Esta capa está vacía. La textura se verá sobre lo que dibujes en ella.',
+      aiAddLabel: 'Añadir a esta imagen',
+      aiAddHint: 'Mantiene la imagen que ves y solo añade lo que escribas.',
+      aiAddHintNone: 'Crea o abre primero una imagen y luego podrás añadirle cosas.',
+      aiAddPrompt: '¿Qué quieres añadir?',
+      aiAddPlaceholder: 'Por ejemplo: un arcoíris sobre las colinas, un barquito en el lago…',
+      aiAddGenerate: 'Añadir a la imagen'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1150,7 +1187,14 @@
       aiDeleteAlsoPost: 'Cette image est aussi publiée dans la galerie. La retirer de la galerie aussi ?',
       postDeleteBtn: 'Supprimer',
       postDeleteConfirm: 'Supprimer cette publication de la galerie ? Elle ne pourra pas être récupérée.',
-      postDeleted: 'Publication supprimée.'
+      postDeleted: 'Publication supprimée.',
+      textureEmptyHint: 'Ce calque est vide. La texture apparaîtra sur ce que vous y dessinerez.',
+      aiAddLabel: 'Ajouter à cette image',
+      aiAddHint: "Garde l'image affichée et ajoute seulement ce que vous écrivez.",
+      aiAddHintNone: "Créez ou ouvrez d'abord une image, vous pourrez ensuite y ajouter des éléments.",
+      aiAddPrompt: 'Que faut-il ajouter ?',
+      aiAddPlaceholder: 'Par exemple : un arc-en-ciel au-dessus des collines, un petit bateau sur le lac…',
+      aiAddGenerate: "Ajouter à l'image"
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1328,7 +1372,14 @@
       aiDeleteAlsoPost: 'Dieses Bild ist auch in der Galerie gepostet. Auch aus der Galerie entfernen?',
       postDeleteBtn: 'Löschen',
       postDeleteConfirm: 'Diesen Beitrag aus der Galerie löschen? Er lässt sich nicht wiederherstellen.',
-      postDeleted: 'Beitrag gelöscht.'
+      postDeleted: 'Beitrag gelöscht.',
+      textureEmptyHint: 'Diese Ebene ist leer. Die Textur erscheint auf allem, was du darauf zeichnest.',
+      aiAddLabel: 'Zu diesem Bild hinzufügen',
+      aiAddHint: 'Behält das Bild, das du siehst, und fügt nur hinzu, was du schreibst.',
+      aiAddHintNone: 'Erstelle oder öffne zuerst ein Bild, dann kannst du etwas hinzufügen.',
+      aiAddPrompt: 'Was soll hinzukommen?',
+      aiAddPlaceholder: 'Zum Beispiel: ein Regenbogen über den Hügeln, ein kleines Boot auf dem See…',
+      aiAddGenerate: 'Zum Bild hinzufügen'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1504,7 +1555,14 @@
       aiDeleteAlsoPost: 'Questa immagine è anche pubblicata nella galleria. Rimuoverla anche dalla galleria?',
       postDeleteBtn: 'Elimina',
       postDeleteConfirm: 'Eliminare questo post dalla galleria? Non si può recuperare.',
-      postDeleted: 'Post eliminato.'
+      postDeleted: 'Post eliminato.',
+      textureEmptyHint: 'Questo livello è vuoto. La texture comparirà su ciò che disegnerai al suo interno.',
+      aiAddLabel: 'Aggiungi a questa immagine',
+      aiAddHint: "Mantiene l'immagine che vedi e aggiunge solo ciò che scrivi.",
+      aiAddHintNone: "Crea o apri prima un'immagine, poi potrai aggiungervi qualcosa.",
+      aiAddPrompt: 'Cosa vuoi aggiungere?',
+      aiAddPlaceholder: 'Per esempio: un arcobaleno sulle colline, una barchetta sul lago…',
+      aiAddGenerate: "Aggiungi all'immagine"
     }
   };
 

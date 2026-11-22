@@ -638,9 +638,20 @@
     pushCommand({ undo: () => apply(from), redo: () => apply(to) });
   }
 
+  // A texture sits on what the layer holds, so an empty layer shows nothing yet.
+  function layerIsEmpty(layer) {
+    const data = layer.ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) return false;
+    return true;
+  }
+
   layerTexture.addEventListener('change', () => {
     const layer = getActiveLayer();
-    if (layer) setTexture(layer, window.AuraTexture.defaults(layerTexture.value));
+    if (layer) {
+      setTexture(layer, window.AuraTexture.defaults(layerTexture.value));
+      // Say why nothing seems to happen, instead of looking broken.
+      if (layer.texture && layerIsEmpty(layer)) window.showToast(t('textureEmptyHint'), '');
+    }
     layerTexture.blur();       // so the tool shortcuts keep working
   });
 

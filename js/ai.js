@@ -36,6 +36,10 @@
   const layerChips = $('aiLayerChips');
   const studioBtn = $('aiStudioBtn');
   const gifBtn = $('aiGifBtn');
+  const addRow = $('aiAddRow');
+  const addToggle = $('aiAdd');
+  const addHint = $('aiAddHint');
+  const promptLabel = $('aiPromptLabel');
 
   const HISTORY_KEY = 'aura-ai-history';     // the old per-tab history, imported once
   const PREFS_KEY = 'aura-ai-prefs';
@@ -60,6 +64,7 @@
   let layersOn = false;         // "Split into layers": a background plus separate elements
   let ratioBeforeLayers = null;
   let busyLayered = false;
+  let addOn = false;            // "Add to this picture": a prompt adds to the picture on show
   const CANVAS_W = 900;         // the studio's canvas; layered pictures are cut to fit it
   const CANVAS_H = 600;
 
@@ -147,7 +152,7 @@
   // ---------- Remembered settings ----------
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality, layers: layersOn }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality, layers: layersOn, add: addOn }));
     } catch (e) { /* optional */ }
   }
 
@@ -186,8 +191,8 @@
     layersOn = on;
     layersToggle.checked = on;
     // Layers are cut to the studio's 3:2 canvas, so the format is fixed while it's on.
-    formatEl.classList.toggle('disabled', on);
-    refBox.classList.toggle('disabled', on);
+    formatEl.classList.toggle('disabled', on || adding());
+    refBox.classList.toggle('disabled', on || adding());
     if (on) {
       ratioBeforeLayers = ratio;
       setRatio('landscape');
@@ -198,16 +203,56 @@
     savePrefs();
   }
 
-  // A starting image and splitting into layers exclude each other: the layers
-  // are drawn from scratch.
+  // A starting image (or adding to the picture on show) and splitting into layers exclude
+  // each other: the layers are drawn from scratch.
   function updateLayersAvailability() {
-    const blocked = !!reference;
+    const blocked = !!reference || adding();
     layersToggle.disabled = blocked;
     layersRow.classList.toggle('disabled', blocked);
     if (blocked) setLayersMode(false);
   }
 
   layersToggle.addEventListener('change', () => setLayersMode(layersToggle.checked));
+
+  // ---------- Add to this picture ----------
+  // With this on, a prompt doesn't make a new picture: the picture on show goes along and the
+  // model keeps it as it is, adding only what the prompt describes. It needs a picture on show;
+  // the choice is remembered, but only takes effect while there is one.
+  const adding = () => addOn && !!current;
+
+  // Points an element at another translation key (and shows it right away).
+  function setKey(el, key) {
+    el.setAttribute('data-i18n', key);
+    el.textContent = t(key);
+  }
+
+  function applyAddMode() {
+    const active = adding();
+    addToggle.checked = addOn;
+    addToggle.disabled = !current;
+    addRow.classList.toggle('disabled', !current);
+    setKey(addHint, current ? 'aiAddHint' : 'aiAddHintNone');
+    panel.classList.toggle('adding', active);
+    // What an addition doesn't use is greyed out: the format follows the picture, there is no
+    // starting image or layer split, and the style stays the picture's own.
+    formatEl.classList.toggle('disabled', layersOn || active);
+    refBox.classList.toggle('disabled', layersOn || active);
+    styleEl.disabled = active;
+    setKey(promptLabel, active ? 'aiAddPrompt' : 'promptLabel');
+    const holder = active ? 'aiAddPlaceholder' : 'aiPromptPlaceholder';
+    promptEl.setAttribute('data-i18n-placeholder', holder);
+    promptEl.placeholder = t(holder);
+    if (!busy) setKey(generateLabel, active ? 'aiAddGenerate' : 'aiGenerate');
+    updateLayersAvailability();
+  }
+
+  addToggle.addEventListener('change', () => {
+    addOn = addToggle.checked;
+    if (addOn && reference) clearReference();     // the picture on show is the starting point now
+    applyAddMode();
+    savePrefs();
+    if (addOn) promptEl.focus();
+  });
 
   // ---------- Ideas ----------
   document.querySelectorAll('.ai-idea').forEach((chip) => {
@@ -219,11 +264,12 @@
 
   // ---------- Optional starting image ----------
   function setReference(url, aspect) {
+    if (addOn) { addOn = false; savePrefs(); }       // a starting image means a new picture made from it
     reference = url;
     refThumb.src = url;
     refChip.classList.remove('hidden');
     refBox.classList.add('has-image');
-    updateLayersAvailability();
+    applyAddMode();                                  // (this also refreshes the layers switch)
     if (aspect) setRatio(aspect > 1.2 ? 'landscape' : aspect < 0.83 ? 'portrait' : 'square');
   }
 
@@ -312,7 +358,7 @@
     stageText.textContent = stageFor(seconds);
   }
 
-  function setBusy(on, layered = false) {
+  function setBusy(on, layered = false, shape = ratio) {
     busy = on;
     busyLayered = on && layered;
     frame.setAttribute('aria-busy', String(on));
@@ -320,11 +366,11 @@
     generateBtn.classList.toggle('busy', on);
     generateIcon.textContent = on ? 'progress_activity' : 'auto_awesome';
     generateIcon.classList.toggle('icon-fill', !on);
-    const key = on ? 'aiGenerating' : 'aiGenerate';
+    const key = on ? 'aiGenerating' : (adding() ? 'aiAddGenerate' : 'aiGenerate');
     generateLabel.setAttribute('data-i18n', key);
     generateLabel.textContent = t(key);
     if (on) {
-      frame.dataset.ratio = ratio;
+      frame.dataset.ratio = shape;
       frame.dataset.state = 'busy';
       actions.hidden = true;
       startedAt = performance.now();
@@ -397,6 +443,7 @@
     renderLayerChips(item);
     gifBtn.hidden = false;
     renderHistory(animate ? item.id : null);
+    applyAddMode();           // there is a picture to add to now
   }
 
   function showCurrentOrEmpty() {
@@ -406,6 +453,7 @@
       frame.dataset.ratio = ratio;
       frame.dataset.state = 'empty';
       actions.hidden = true;
+      applyAddMode();         // nothing to add to
     }
   }
 
@@ -744,15 +792,17 @@
   // ---------- Generate ----------
   async function generate() {
     if (busy) return;
-    const layered = layersOn && !reference;
-    const request = { prompt: promptEl.value.trim(), theme: styleEl.value, ratio, quality };
-    if (!request.prompt && !reference) {
+    const addTo = adding() ? current : null;     // the picture on show, when the prompt adds to it
+    const layered = layersOn && !reference && !addTo;
+    // An addition keeps the picture's own shape and style.
+    const request = { prompt: promptEl.value.trim(), theme: addTo ? '' : styleEl.value, ratio: addTo ? addTo.ratio : ratio, quality };
+    if (!request.prompt && (!reference || addTo)) {
       setStatus(t('aiErrEmpty'), 'error');
       promptEl.focus();
       return;
     }
     setStatus('', '');
-    setBusy(true, layered);
+    setBusy(true, layered, request.ratio);
 
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -767,7 +817,7 @@
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify(layered
             ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang() }
-            : { ...request, image: reference || undefined }),
+            : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined }),
           signal: controller.signal
         });
       } catch (e) {
@@ -987,6 +1037,8 @@
     setSeg(qualityEl, quality);
     frame.dataset.ratio = ratio;
     if (prefs.layers) setLayersMode(true);
+    addOn = !!prefs.add;
+    applyAddMode();             // greyed out until a picture is on show
 
     renderHistory();
     restoreHistory();       // your saved pictures come back as soon as the account is known
