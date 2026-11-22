@@ -90,7 +90,8 @@
     'textureEmptyHint',
     'aiAddLabel', 'aiAddHint', 'aiAddHintNone', 'aiAddPrompt', 'aiAddPlaceholder', 'aiAddGenerate',
     'aiLayersFromPic',
-    'aiSplitTitle'
+    'aiSplitTitle',
+    'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse'
   ];
 
   const DICT = {
@@ -187,8 +188,8 @@
       theme_joyful: 'Joyful', theme_mysterious: 'Mysterious',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Landscape',
       aiFormatSquare: 'Square', aiFormatPortrait: 'Portrait',
-      aiQualityLabel: 'Quality', aiQualityStandard: 'Standard (~7 s)',
-      aiQualityDetailed: 'Detailed (~12 s)', aiRefLabel: 'Start from an image',
+      aiQualityLabel: 'Quality', aiQualityStandard: 'Standard (~8 s)',
+      aiQualityDetailed: 'Detailed (~18 s)', aiRefLabel: 'Start from an image',
       aiRefHint: 'Optional. Add a sketch or photo, or drop one here, and Aura will transform it.',
       aiRefChoose: 'Choose an image', aiRefRemove: 'Remove image',
       aiGenerate: 'Generate', aiGenerating: 'Painting…',
@@ -289,7 +290,12 @@
       aiAddPlaceholder: 'For example: a rainbow over the hills, or a small boat on the lake…',
       aiAddGenerate: 'Add to picture',
       aiLayersFromPic: 'Starting from your picture: its main subjects are cut out onto their own layers, and the picture is trimmed to landscape.',
-      aiSplitTitle: "Cuts this picture's main subjects out onto their own layers (about 15 seconds)"
+      aiSplitTitle: "Cuts this picture's main subjects out onto their own layers (about 15 seconds)",
+      aiSmart: 'Smart',
+      aiSmartTitle: 'Aura thinks about your idea first and writes a better prompt for the picture (adds a few seconds)',
+      aiNoteShow: 'See the prompt',
+      aiNoteHide: 'Hide',
+      aiNoteUse: 'Use as my prompt'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -372,7 +378,7 @@
       theme_mysterious: '신비로움', aiFormatLabel: '형식',
       aiFormatLandscape: '가로', aiFormatSquare: '정사각형',
       aiFormatPortrait: '세로', aiQualityLabel: '품질',
-      aiQualityStandard: '표준 (약 7초)', aiQualityDetailed: '정밀 (약 12초)',
+      aiQualityStandard: '표준 (약 8초)', aiQualityDetailed: '정밀 (약 18초)',
       aiRefLabel: '이미지로 시작하기', aiRefHint: '선택 사항이에요. 스케치나 사진을 추가하거나 여기로 끌어다 놓으면 Aura가 변환해 줘요.',
       aiRefChoose: '이미지 선택', aiRefRemove: '이미지 제거',
       aiGenerate: '생성하기', aiGenerating: '그리는 중…',
@@ -472,7 +478,12 @@
       aiAddPlaceholder: '예: 언덕 위의 무지개, 호수 위의 작은 배…',
       aiAddGenerate: '그림에 추가하기',
       aiLayersFromPic: '올린 그림에서 시작해요. 주요 대상이 각자의 레이어로 분리되고, 그림은 가로 비율로 잘려요.',
-      aiSplitTitle: '이 그림의 주요 대상을 각자의 레이어로 분리해요 (약 15초)'
+      aiSplitTitle: '이 그림의 주요 대상을 각자의 레이어로 분리해요 (약 15초)',
+      aiSmart: '똑똑하게',
+      aiSmartTitle: '그리기 전에 Aura가 아이디어를 먼저 이해하고 더 좋은 프롬프트로 다듬어요 (몇 초 더 걸려요)',
+      aiNoteShow: '프롬프트 보기',
+      aiNoteHide: '닫기',
+      aiNoteUse: '내 프롬프트로 쓰기'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -555,7 +566,7 @@
       theme_mysterious: '神秘的', aiFormatLabel: '形式',
       aiFormatLandscape: '横長', aiFormatSquare: '正方形',
       aiFormatPortrait: '縦長', aiQualityLabel: '品質',
-      aiQualityStandard: '標準（約7秒）', aiQualityDetailed: '高精細（約12秒）',
+      aiQualityStandard: '標準（約8秒）', aiQualityDetailed: '高精細（約18秒）',
       aiRefLabel: '画像から始める', aiRefHint: '任意です。スケッチや写真を追加するか、ここにドロップすると、Auraが変換します。',
       aiRefChoose: '画像を選択', aiRefRemove: '画像を削除',
       aiGenerate: '生成', aiGenerating: '描いています…',
@@ -654,7 +665,12 @@
       aiAddPlaceholder: '例：丘の上の虹、湖に浮かぶ小さなボート…',
       aiAddGenerate: '絵に追加する',
       aiLayersFromPic: '添付した絵から始めます。主な被写体が個別のレイヤーに切り出され、絵は横長にトリミングされます。',
-      aiSplitTitle: 'この絵の主な被写体を個別のレイヤーに切り出します（約15秒）'
+      aiSplitTitle: 'この絵の主な被写体を個別のレイヤーに切り出します（約15秒）',
+      aiSmart: 'スマート',
+      aiSmartTitle: '描く前にAuraがアイデアを理解し、より良いプロンプトに整えます（数秒かかります）',
+      aiNoteShow: 'プロンプトを見る',
+      aiNoteHide: '閉じる',
+      aiNoteUse: '自分のプロンプトにする'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -736,7 +752,7 @@
       theme_mysterious: '神秘', aiFormatLabel: '画幅',
       aiFormatLandscape: '横向', aiFormatSquare: '方形',
       aiFormatPortrait: '竖向', aiQualityLabel: '质量',
-      aiQualityStandard: '标准（约7秒）', aiQualityDetailed: '精细（约12秒）',
+      aiQualityStandard: '标准（约8秒）', aiQualityDetailed: '精细（约18秒）',
       aiRefLabel: '从图片开始', aiRefHint: '可选。添加一张草图或照片，或直接拖到这里，Aura 会帮你转换。',
       aiRefChoose: '选择图片', aiRefRemove: '移除图片',
       aiGenerate: '生成', aiGenerating: '绘制中…',
@@ -835,7 +851,12 @@
       aiAddPlaceholder: '例如：山丘上的彩虹、湖面上的小船…',
       aiAddGenerate: '添加到画中',
       aiLayersFromPic: '从你的图片开始：主要对象会被抠到各自的图层上，图片会被裁成横向。',
-      aiSplitTitle: '把这幅画的主要对象分到各自的图层上（约15秒）'
+      aiSplitTitle: '把这幅画的主要对象分到各自的图层上（约15秒）',
+      aiSmart: '智能',
+      aiSmartTitle: '绘制前，Aura 会先理解你的想法并写出更好的提示词（会多花几秒）',
+      aiNoteShow: '查看提示词',
+      aiNoteHide: '收起',
+      aiNoteUse: '用作我的提示词'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -918,8 +939,8 @@
       theme_joyful: 'Alegre', theme_mysterious: 'Misterioso',
       aiFormatLabel: 'Formato', aiFormatLandscape: 'Horizontal',
       aiFormatSquare: 'Cuadrado', aiFormatPortrait: 'Vertical',
-      aiQualityLabel: 'Calidad', aiQualityStandard: 'Estándar (~7 s)',
-      aiQualityDetailed: 'Detallada (~12 s)', aiRefLabel: 'Empezar desde una imagen',
+      aiQualityLabel: 'Calidad', aiQualityStandard: 'Estándar (~8 s)',
+      aiQualityDetailed: 'Detallada (~18 s)', aiRefLabel: 'Empezar desde una imagen',
       aiRefHint: 'Opcional. Añade un boceto o una foto, o suéltalo aquí, y Aura lo transformará.',
       aiRefChoose: 'Elegir imagen', aiRefRemove: 'Quitar imagen',
       aiGenerate: 'Generar', aiGenerating: 'Pintando…',
@@ -1021,7 +1042,12 @@
       aiAddPlaceholder: 'Por ejemplo: un arcoíris sobre las colinas, un barquito en el lago…',
       aiAddGenerate: 'Añadir a la imagen',
       aiLayersFromPic: 'Parte de tu imagen: sus elementos principales se recortan en capas propias y la imagen se recorta a formato horizontal.',
-      aiSplitTitle: 'Separa los elementos principales de esta imagen en capas propias (unos 15 s)'
+      aiSplitTitle: 'Separa los elementos principales de esta imagen en capas propias (unos 15 s)',
+      aiSmart: 'Inteligente',
+      aiSmartTitle: 'Aura piensa primero en tu idea y escribe un mejor prompt para la imagen (añade unos segundos)',
+      aiNoteShow: 'Ver el prompt',
+      aiNoteHide: 'Ocultar',
+      aiNoteUse: 'Usar como mi prompt'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1104,8 +1130,8 @@
       theme_joyful: 'Joyeux', theme_mysterious: 'Mystérieux',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Paysage',
       aiFormatSquare: 'Carré', aiFormatPortrait: 'Portrait',
-      aiQualityLabel: 'Qualité', aiQualityStandard: 'Standard (~7 s)',
-      aiQualityDetailed: 'Détaillée (~12 s)', aiRefLabel: 'Partir d’une image',
+      aiQualityLabel: 'Qualité', aiQualityStandard: 'Standard (~8 s)',
+      aiQualityDetailed: 'Détaillée (~18 s)', aiRefLabel: 'Partir d’une image',
       aiRefHint: 'Facultatif. Ajoutez un croquis ou une photo, ou déposez-le ici, et Aura le transformera.',
       aiRefChoose: 'Choisir une image', aiRefRemove: 'Retirer l’image',
       aiGenerate: 'Générer', aiGenerating: 'Peinture en cours…',
@@ -1208,7 +1234,12 @@
       aiAddPlaceholder: 'Par exemple : un arc-en-ciel au-dessus des collines, un petit bateau sur le lac…',
       aiAddGenerate: "Ajouter à l'image",
       aiLayersFromPic: "À partir de votre image : ses principaux sujets sont détourés sur leurs propres calques, et l'image est recadrée en paysage.",
-      aiSplitTitle: 'Détoure les principaux sujets de cette image sur leurs propres calques (environ 15 s)'
+      aiSplitTitle: 'Détoure les principaux sujets de cette image sur leurs propres calques (environ 15 s)',
+      aiSmart: 'Malin',
+      aiSmartTitle: "Aura réfléchit d'abord à votre idée et rédige un meilleur prompt pour l'image (quelques secondes de plus)",
+      aiNoteShow: 'Voir le prompt',
+      aiNoteHide: 'Masquer',
+      aiNoteUse: 'Utiliser comme mon prompt'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1291,8 +1322,8 @@
       theme_joyful: 'Fröhlich', theme_mysterious: 'Geheimnisvoll',
       aiFormatLabel: 'Format', aiFormatLandscape: 'Quer',
       aiFormatSquare: 'Quadrat', aiFormatPortrait: 'Hoch',
-      aiQualityLabel: 'Qualität', aiQualityStandard: 'Standard (~7 s)',
-      aiQualityDetailed: 'Detailliert (~12 s)', aiRefLabel: 'Mit einem Bild starten',
+      aiQualityLabel: 'Qualität', aiQualityStandard: 'Standard (~8 s)',
+      aiQualityDetailed: 'Detailliert (~18 s)', aiRefLabel: 'Mit einem Bild starten',
       aiRefHint: 'Optional. Füge eine Skizze oder ein Foto hinzu oder zieh es hierher, und Aura verwandelt es.',
       aiRefChoose: 'Bild auswählen', aiRefRemove: 'Bild entfernen',
       aiGenerate: 'Erstellen', aiGenerating: 'Aura malt…',
@@ -1395,7 +1426,12 @@
       aiAddPlaceholder: 'Zum Beispiel: ein Regenbogen über den Hügeln, ein kleines Boot auf dem See…',
       aiAddGenerate: 'Zum Bild hinzufügen',
       aiLayersFromPic: 'Ausgehend von deinem Bild: Die Hauptmotive werden auf eigene Ebenen freigestellt, und das Bild wird auf Querformat zugeschnitten.',
-      aiSplitTitle: 'Stellt die Hauptmotive dieses Bildes auf eigene Ebenen frei (etwa 15 s)'
+      aiSplitTitle: 'Stellt die Hauptmotive dieses Bildes auf eigene Ebenen frei (etwa 15 s)',
+      aiSmart: 'Smart',
+      aiSmartTitle: 'Aura denkt zuerst über deine Idee nach und schreibt einen besseren Prompt für das Bild (dauert ein paar Sekunden länger)',
+      aiNoteShow: 'Prompt anzeigen',
+      aiNoteHide: 'Ausblenden',
+      aiNoteUse: 'Als meinen Prompt verwenden'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1478,8 +1514,8 @@
       theme_joyful: 'Gioioso', theme_mysterious: 'Misterioso',
       aiFormatLabel: 'Formato', aiFormatLandscape: 'Orizzontale',
       aiFormatSquare: 'Quadrato', aiFormatPortrait: 'Verticale',
-      aiQualityLabel: 'Qualità', aiQualityStandard: 'Standard (~7 s)',
-      aiQualityDetailed: 'Dettagliata (~12 s)', aiRefLabel: 'Parti da un’immagine',
+      aiQualityLabel: 'Qualità', aiQualityStandard: 'Standard (~8 s)',
+      aiQualityDetailed: 'Dettagliata (~18 s)', aiRefLabel: 'Parti da un’immagine',
       aiRefHint: 'Facoltativo. Aggiungi uno schizzo o una foto, oppure trascinalo qui, e Aura lo trasformerà.',
       aiRefChoose: 'Scegli un’immagine', aiRefRemove: 'Rimuovi immagine',
       aiGenerate: 'Genera', aiGenerating: 'Sto dipingendo…',
@@ -1580,7 +1616,12 @@
       aiAddPlaceholder: 'Per esempio: un arcobaleno sulle colline, una barchetta sul lago…',
       aiAddGenerate: "Aggiungi all'immagine",
       aiLayersFromPic: "Parte dalla tua immagine: i soggetti principali vengono ritagliati su livelli propri e l'immagine viene tagliata in orizzontale.",
-      aiSplitTitle: 'Ritaglia i soggetti principali di questa immagine su livelli propri (circa 15 s)'
+      aiSplitTitle: 'Ritaglia i soggetti principali di questa immagine su livelli propri (circa 15 s)',
+      aiSmart: 'Smart',
+      aiSmartTitle: "Aura riflette prima sulla tua idea e scrive un prompt migliore per l'immagine (aggiunge qualche secondo)",
+      aiNoteShow: 'Vedi il prompt',
+      aiNoteHide: 'Nascondi',
+      aiNoteUse: 'Usa come mio prompt'
     }
   };
 

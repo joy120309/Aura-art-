@@ -305,9 +305,16 @@ def _too_large(_error):
 IMAGE_MODELS = [
     m for m in (os.environ.get("IMAGE_MODEL"), "gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-1.5") if m
 ]
-_image_model_index = 0
+# "Detailed" draws with the sunburst models: ~14 s instead of ~5 s, with visibly richer
+# light, texture and background detail (same prompt, side by side). If they are missing,
+# the fast models above take over. Set DETAILED_IMAGE_MODEL to put a specific one first.
+DETAILED_IMAGE_MODELS = [
+    m for m in (os.environ.get("DETAILED_IMAGE_MODEL"), "gpt-image-2.6-sunburst", "gpt-image-2.5-sunburst") if m
+] + IMAGE_MODELS
+_image_model_index = {"standard": 0, "detailed": 0}   # first model of each list that isn't known to be gone
 
-IMAGE_QUALITY = {"standard": "medium", "detailed": "high"}
+# "high" on top of sunburst cost ~24 s for a modest gain, so both tiers ask for medium.
+IMAGE_QUALITY = {"standard": "medium", "detailed": "medium"}
 # (size for the gpt-image-2 family, size for older models). The newer family
 # takes any size in multiples of 16 from ~0.65 MP up; ~0.7 MP renders far faster
 # than the 1.5 MP sizes older models are limited to, and is plenty for a screen.
@@ -322,11 +329,25 @@ MAX_REFERENCE_BYTES = 6 * 1024 * 1024
 # "Split into layers": a planner model breaks the idea into a background plus a
 # few separate elements, and each is drawn on its own (the elements on a
 # transparent background) so they can be moved and edited as layers.
+# gpt-5.6-luna finds small things and measures boxes more exactly on a picture than
+# gpt-5.4-mini does (balloon box bottom 0.67 vs 0.62 where the real one is 0.67), for ~2 s more.
 LAYER_PLANNER_MODELS = [
-    m for m in (os.environ.get("LAYER_PLANNER_MODEL"), "gpt-5.4-mini", "gpt-4.1-mini") if m
+    m for m in (os.environ.get("LAYER_PLANNER_MODEL"), "gpt-5.6-luna", "gpt-5.4-mini", "gpt-4.1-mini") if m
 ]
 _planner_index = 0
 MAX_LAYER_ELEMENTS = 4
+
+# "Smart" mode: before anything is drawn, a text model acts as an art director. It reads what
+# the user typed (any language, often a few words), and for edits it looks at the picture, then
+# writes the prompt the image model actually gets plus a one-line note for the user. A raw
+# "고양이" gives a generic close-up; the same idea after this step gets a composed scene. The
+# step may fail or time out: drawing then simply goes on with the user's own words.
+# gpt-5.6-luna: ~3 s and concrete choices (gpt-5.4-mini: 1.7 s but vague "tasteful background"
+# wording; gpt-5.5: 5-7 s for about the same result).
+BRAIN_MODELS = [
+    m for m in (os.environ.get("BRAIN_MODEL"), "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.4-mini") if m
+]
+_brain_index = 0
 
 # Image generation costs real money, so it is only open to signed-in users and
 # each account gets an allowance (env-tunable). The counters live in memory,
@@ -567,6 +588,122 @@ def _add_prompt(instruction):
     )
 
 
+def _edit_prompt(instruction):
+    """Smart "add to this picture": the art director already said exactly what to change."""
+    return (
+        "Edit the attached picture. " + _sentence(instruction) + " Keep everything else in the picture exactly as it "
+        "is: the same composition, framing, subjects, colors, lighting and art style. Do not redraw, move or restyle "
+        "anything that was not mentioned. Unless the request asks for text, include no text, captions, borders, "
+        "frames or watermarks."
+    )
+
+
+_BRAIN_NOTE = (
+    '"note": one friendly sentence in the language named in the request, telling the user what you will '
+    "{what}, at most 110 characters."
+)
+BRAIN_SYSTEM = {
+    "new": (
+        "You are Aura's art director. A user types an idea (in any language) for an AI image generator. Turn it into "
+        'ONE excellent prompt for the image model, plus a one-line note for the user. Reply with JSON only: '
+        '{"prompt": "...", "note": "..."}\n\n'
+        'Rules for "prompt" (write it in English):\n'
+        "- Keep every concrete thing the user asked for exactly as asked: subjects, counts, colors, positions, actions, "
+        "and any words that must appear. Never drop or contradict them.\n"
+        "- If the idea is short or vague, make the tasteful decisions the user would love: one clear main subject, the "
+        "setting, composition and viewpoint, lighting, color palette and mood. Do not pile on unrelated objects or people.\n"
+        "- If the idea is already detailed, keep all of it (translate only) and add at most small touches.\n"
+        "- Respect the kind of picture asked for: a simple icon, a flat logo, a pixel sprite or a rough sketch stays "
+        "simple; do not turn it into a cinematic scene.\n"
+        "- A style may be requested. It is added separately, so do not restate it or contradict it (no "
+        '"photorealistic" for an anime style). If none is requested, choose what suits the idea.\n'
+        "- One flowing paragraph of 40 to 110 words. No lists or markdown. No text inside the picture unless the user "
+        "asked for words (then quote them exactly).\n"
+        "- Never write the words prompt, image, AI or camera brands.\n"
+        + _BRAIN_NOTE.format(what="draw (the main subject and the mood)")
+    ),
+    "add": (
+        "You are Aura's art director editing a picture. The user wrote an instruction (in any language) about the "
+        "attached picture. Write the instruction for the image editor, plus a one-line note for the user. Reply with "
+        'JSON only: {"prompt": "...", "note": "..."}\n\n'
+        'Rules for "prompt" (English, one to three sentences):\n'
+        "- Look at the picture. The instruction can add something, change something or remove something: do exactly "
+        "that and nothing else.\n"
+        "- When adding, decide where it goes (its place in the frame, its size compared with the picture, in front of "
+        "or behind things) and say so, and make it match the picture's art style, perspective, lighting and colors. "
+        'Be concrete, for example: "a small red fishing boat on the lake at the lower left, about a tenth of the '
+        "picture's width, painted in the same soft watercolor style\".\n"
+        "- When changing or removing, name exactly what changes.\n"
+        "- Do not describe the parts that stay the same; the editor is told to keep them.\n"
+        "- No text inside the picture unless the user asked for words.\n"
+        + _BRAIN_NOTE.format(what="do")
+    ),
+    "polish": (
+        "You are Aura's art director. The user attached a sketch, photo or rough picture and may have added an "
+        "instruction (in any language). Write the prompt for an image model that will turn it into a finished "
+        'picture, plus a one-line note for the user. Reply with JSON only: {"prompt": "...", "note": "..."}\n\n'
+        'Rules for "prompt" (English, 40 to 100 words, one paragraph):\n'
+        "- First say what the attached picture shows (its subjects, layout and main colors) so that they are kept. "
+        "Then say what the finished picture should look like: medium, lighting, mood and level of detail.\n"
+        "- Follow the user's instruction wherever it asks for a change.\n"
+        "- A style may be requested. It is added separately, so do not restate it or contradict it.\n"
+        "- No text inside the picture unless the user asked for words.\n"
+        + _BRAIN_NOTE.format(what="make (what it is and how it will look)")
+    ),
+}
+
+
+def _think(kind, idea, style_label, language, image=None):
+    """The art director step: {"prompt", "note", "model"}, or None. Never raises: if the step
+    fails or is slow, drawing goes on with the user's own words."""
+    global _brain_index
+    text = (
+        f"Idea: {idea or '(none: just make it a finished picture)'}\n"
+        f"Style: {style_label or 'none requested'}\n"
+        f"Write the note in {language}."
+    )
+    content = text
+    if image:
+        content = [{"type": "text", "text": text}, {"type": "image_url", "image_url": {"url": image, "detail": "low"}}]
+    messages = [{"role": "system", "content": BRAIN_SYSTEM[kind]}, {"role": "user", "content": content}]
+    for index in range(_brain_index, len(BRAIN_MODELS)):
+        model = BRAIN_MODELS[index]
+        body = {"model": model, "response_format": {"type": "json_object"}, "messages": messages}
+        if model.startswith(("gpt-5", "o1", "o3", "o4")):
+            body.update(max_completion_tokens=1200, reasoning_effort="low")
+        else:
+            body.update(max_tokens=700, temperature=0.7)
+        try:
+            response = _http.post(
+                OPENAI_CHAT_URL,
+                headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
+                json=body,
+                timeout=(8, 20),     # slower than that and the picture is drawn from the user's own words
+            )
+        except requests.RequestException as exc:
+            print(f"[brain] request failed: {exc!r}")
+            return None
+        if response.status_code != 200 and _model_missing(response):
+            print(f"[brain] {model} unavailable, trying the next one")
+            _brain_index = max(_brain_index, index + 1)
+            continue
+        if response.status_code != 200:
+            print(f"[brain] {model} answered {response.status_code}")
+            return None
+        try:
+            out = json.loads(response.json()["choices"][0]["message"]["content"])
+            prompt, note = _short(out.get("prompt"), 1200), _short(out.get("note"), 160)
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            print(f"[brain] {model} gave an unusable answer")
+            return None
+        if len(prompt) < 12:
+            return None
+        return {"prompt": prompt, "note": note, "model": model}
+    if _brain_index >= len(BRAIN_MODELS):
+        _brain_index = 0
+    return None
+
+
 def _request_image(model, prompt, ratio, quality_key, reference=None, transparent=False):
     flexible = model.startswith("gpt-image-2")
     fields = {
@@ -624,23 +761,24 @@ def _model_unavailable(response):
 
 
 def _generate_with_fallback(prompt, ratio, quality_key, reference=None, transparent=False):
-    """Walks IMAGE_MODELS until one answers.
+    """Walks the model list of the chosen quality until one answers.
 
     Returns (response, model); the response is the last failure if none did, or
     None if every model has been ruled out."""
-    global _image_model_index
+    tier = "detailed" if quality_key == "detailed" else "standard"
+    models = DETAILED_IMAGE_MODELS if tier == "detailed" else IMAGE_MODELS
     response = model = None
-    for index in range(_image_model_index, len(IMAGE_MODELS)):
-        model = IMAGE_MODELS[index]
+    for index in range(_image_model_index[tier], len(models)):
+        model = models[index]
         with _image_calls:
             response = _request_image(model, prompt, ratio, quality_key, reference, transparent)
         if response.status_code == 200 or not _model_unavailable(response):
             return response, model
         print(f"[image] model {model} can't take this request ({response.status_code}), trying the next one")
         if _model_missing(response):
-            _image_model_index = max(_image_model_index, index + 1)
-    if _image_model_index >= len(IMAGE_MODELS):
-        _image_model_index = 0  # every model failed; start over from the best one next time
+            _image_model_index[tier] = max(_image_model_index[tier], index + 1)
+    if _image_model_index[tier] >= len(models):
+        _image_model_index[tier] = 0  # every model failed; start over from the best one next time
     return response, model
 
 
@@ -707,8 +845,27 @@ def generate_image():
         return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
 
     try:
-        prompt = _add_prompt(instruction) if adding else _image_prompt(instruction, theme, bool(reference))
         started = time.time()
+        kind = "add" if adding else "edit" if reference else "text"
+        # Smart mode: an art director step first (see BRAIN_MODELS). The edits send it the picture.
+        thought = None
+        if data.get("smart") is True:
+            brain_image = None
+            if reference:
+                brain_image = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
+            thought = _think(
+                "add" if adding else "polish" if reference else "new",
+                instruction,
+                "" if adding else THEME_LABELS.get(theme, ""),
+                LANGUAGE_NAMES.get(data.get("lang"), "English"),
+                brain_image,
+            )
+            if thought:
+                print(f"[brain] {thought['model']} {time.time() - started:.1f}s")
+        if adding:
+            prompt = _edit_prompt(thought["prompt"]) if thought else _add_prompt(instruction)
+        else:
+            prompt = _image_prompt(thought["prompt"] if thought else instruction, theme, bool(reference))
         response, model = _generate_with_fallback(prompt, ratio, quality_key, reference)
         if response is None or response.status_code != 200:
             _release_image_slots(uid, claimed)
@@ -720,9 +877,9 @@ def generate_image():
             return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
 
         seconds = time.time() - started
-        kind = "add" if adding else "edit" if reference else "text"
-        print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {kind} {seconds:.1f}s")
-        return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1),
+        print(f"[image] {model} {IMAGE_QUALITY[quality_key]} {ratio} {kind}{' smart' if thought else ''} {seconds:.1f}s")
+        extra = {"note": thought["note"], "thought": thought["prompt"]} if thought else {}
+        return jsonify(image=f"data:image/jpeg;base64,{b64_image}", model=model, seconds=round(seconds, 1), **extra,
                        allowance=_allowance(uid))
     except requests.RequestException as exc:
         print(f"[image] request failed: {exc!r}")

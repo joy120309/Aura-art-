@@ -436,6 +436,61 @@
 .ai-layers-row.disabled { opacity: .5; pointer-events: none; }
 .ai-add-row { margin-top: 0; }
 .ai-layers-pichint { color: var(--text-dim); }
+
+/* "Smart": the pill next to the prompt label, and the line under the picture saying what Aura understood */
+.ai-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; }
+.ai-prompt-head .field-label { margin: 0; }
+.ai-smart {
+  height: 26px;
+  min-width: 0;
+  padding: 0 11px 0 8px;
+  gap: 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fill);
+  color: var(--text-dim);
+  transition: background-color .15s ease, color .15s ease;
+}
+.ai-smart .material-symbols-outlined { font-size: 15px; }
+.ai-smart[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.ai-note {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.ai-note[hidden] { display: none; }
+.ai-note-line { display: flex; align-items: flex-start; gap: 8px; }
+.ai-note-line > .material-symbols-outlined {
+  flex: none;
+  margin-top: 2px;
+  font-size: 17px;
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ai-note-line > span:nth-child(2) { flex: 1; min-width: 0; }
+.ai-note-link {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.ai-note-link:hover { background: none; text-decoration: underline; }
+.ai-note-prompt { margin: 8px 0 0 25px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+.ai-note-prompt[hidden] { display: none; }
+.ai-note-prompt p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.55; color: var(--text-dim); }
 /* "Add to this picture" on: the ideas and the style don't apply to an addition */
 .ai-panel.adding .ai-ideas { display: none; }
 .ai-panel.adding #aiStyle { opacity: .45; pointer-events: none; }

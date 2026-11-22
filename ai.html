@@ -80,6 +80,18 @@
           <button id="aiDeleteBtn" type="button" class="ghost ai-delete" data-i18n-title="aiDeleteTitle" title="Remove this picture from your saved pictures"><span class="material-symbols-outlined">delete</span><span data-i18n="aiDeletePicture">Remove</span></button>
         </div>
 
+        <div class="ai-note" id="aiNote" hidden>
+          <div class="ai-note-line">
+            <span class="material-symbols-outlined icon-fill">auto_awesome</span>
+            <span id="aiNoteText"></span>
+            <button type="button" id="aiNoteToggle" class="ai-note-link" data-i18n="aiNoteShow">See the prompt</button>
+          </div>
+          <div class="ai-note-prompt" id="aiNotePrompt" hidden>
+            <p id="aiNotePromptText"></p>
+            <button type="button" id="aiNoteUse" class="ai-note-link" data-i18n="aiNoteUse">Use as my prompt</button>
+          </div>
+        </div>
+
         <div class="ai-layerbar" id="aiLayerBar" hidden>
           <h2 data-i18n="layersTitle">Layers</h2>
           <div class="ai-layer-chips" id="aiLayerChips"></div>
@@ -102,7 +114,10 @@
           </span>
           <span class="switch"><input type="checkbox" id="aiAdd" disabled><span class="switch-track"></span></span>
         </label>
-        <label class="field-label" id="aiPromptLabel" for="aiPrompt" data-i18n="promptLabel">Prompt</label>
+        <div class="ai-prompt-head">
+          <label class="field-label" id="aiPromptLabel" for="aiPrompt" data-i18n="promptLabel">Prompt</label>
+          <button type="button" id="aiSmart" class="ai-smart" aria-pressed="true" data-i18n-title="aiSmartTitle" title="Aura thinks about your idea first and writes a better prompt for the picture (adds a few seconds)"><span class="material-symbols-outlined icon-fill">psychology</span><span data-i18n="aiSmart">Smart</span></button>
+        </div>
         <textarea id="aiPrompt" class="ai-textarea" rows="4" maxlength="700" data-i18n-placeholder="aiPromptPlaceholder" placeholder="Describe the picture you want to see…"></textarea>
         <div class="ai-ideas">
           <span class="ai-ideas-label" data-i18n="aiIdeas">Ideas</span>
@@ -162,8 +177,8 @@
 
         <div class="field-label" data-i18n="aiQualityLabel">Quality</div>
         <div class="seg" id="aiQuality" role="radiogroup">
-          <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="standard"><span data-i18n="aiQualityStandard">Standard (~10 s)</span></button>
-          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="detailed"><span data-i18n="aiQualityDetailed">Detailed (~20 s)</span></button>
+          <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="standard"><span data-i18n="aiQualityStandard">Standard (~8 s)</span></button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="detailed"><span data-i18n="aiQualityDetailed">Detailed (~18 s)</span></button>
         </div>
 
         <label class="ai-layers-row" id="aiLayersRow" for="aiLayers">

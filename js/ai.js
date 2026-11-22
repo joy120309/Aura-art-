@@ -37,6 +37,13 @@
   const studioBtn = $('aiStudioBtn');
   const gifBtn = $('aiGifBtn');
   const splitBtn = $('aiSplitBtn');
+  const smartBtn = $('aiSmart');
+  const note = $('aiNote');
+  const noteText = $('aiNoteText');
+  const noteToggle = $('aiNoteToggle');
+  const notePrompt = $('aiNotePrompt');
+  const notePromptText = $('aiNotePromptText');
+  const noteUse = $('aiNoteUse');
   const addRow = $('aiAddRow');
   const addToggle = $('aiAdd');
   const addHint = $('aiAddHint');
@@ -66,6 +73,7 @@
   let ratioBeforeLayers = null;
   let busyLayered = false;
   let addOn = false;            // "Add to this picture": a prompt adds to the picture on show
+  let smartOn = true;           // "Smart": Aura thinks about the idea before drawing it
   const CANVAS_W = 900;         // the studio's canvas; layered pictures are cut to fit it
   const CANVAS_H = 600;
 
@@ -153,7 +161,7 @@
   // ---------- Remembered settings ----------
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality, layers: layersOn, add: addOn }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ style: styleEl.value, ratio, quality, layers: layersOn, add: addOn, smart: smartOn }));
     } catch (e) { /* optional */ }
   }
 
@@ -226,6 +234,39 @@
   function updateLayersPicHint() {
     layersPicHint.hidden = !(layersOn && reference);
   }
+
+  // ---------- Smart ----------
+  // On, Aura thinks about the idea first (on the server): it understands it in any language, makes
+  // the choices a short idea leaves open, and for edits looks at the picture. What it understood
+  // is shown under the picture, with the full prompt behind a link.
+  smartBtn.addEventListener('click', () => {
+    smartOn = !smartOn;
+    smartBtn.setAttribute('aria-pressed', String(smartOn));
+    savePrefs();
+  });
+
+  function renderNote(item) {
+    const has = !!(item && (item.note || item.thought));
+    note.hidden = !has;
+    if (!has) return;
+    noteText.textContent = item.note || '';
+    notePromptText.textContent = item.thought || '';
+    notePrompt.hidden = true;
+    setKey(noteToggle, 'aiNoteShow');
+    noteToggle.hidden = !item.thought;
+  }
+
+  noteToggle.addEventListener('click', () => {
+    notePrompt.hidden = !notePrompt.hidden;
+    setKey(noteToggle, notePrompt.hidden ? 'aiNoteShow' : 'aiNoteHide');
+  });
+
+  // The prompt Aura wrote goes back into the box, to be tweaked and sent again.
+  noteUse.addEventListener('click', () => {
+    if (!current || !current.thought) return;
+    promptEl.value = current.thought;
+    promptEl.focus();
+  });
 
   // ---------- Add to this picture ----------
   // With this on, a prompt doesn't make a new picture: a picture goes along and the model keeps
@@ -464,6 +505,7 @@
     renderLayerChips(item);
     gifBtn.hidden = false;
     splitBtn.hidden = !!(item.layers && item.layers.length);    // a layered picture is split already
+    renderNote(item);
     renderHistory(animate ? item.id : null);
     applyAddMode();           // there is a picture to add to now
   }
@@ -538,7 +580,7 @@
       tx.objectStore('meta').put({
         key, uid: user.uid, id: item.id, createdAt: item.createdAt, prompt: item.prompt, style: item.style,
         ratio: item.ratio, quality: item.quality, posted: !!item.posted, postId: item.postId || '', thumb: item.thumb,
-        hasLayers: !!(layers && layers.length)
+        note: item.note || '', thought: item.thought || '', hasLayers: !!(layers && layers.length)
       });
       if (full && url) {
         tx.objectStore('full').put({
@@ -614,7 +656,9 @@
         ratio: RATIOS[r.ratio] ? r.ratio : 'landscape',
         quality: r.quality === 'detailed' ? 'detailed' : 'standard',
         posted: !!r.posted,
-        postId: typeof r.postId === 'string' ? r.postId : ''
+        postId: typeof r.postId === 'string' ? r.postId : '',
+        note: typeof r.note === 'string' ? r.note : '',
+        thought: typeof r.thought === 'string' ? r.thought : ''
       }))
       .sort(sortNewest)
       .slice(0, MAX_HISTORY);
@@ -872,7 +916,8 @@
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify(layered
             ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(), image: layerPicture }
-            : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined }),
+            : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined,
+                smart: smartOn, lang: window.AuraI18n.getLang() }),
           signal: controller.signal
         });
       } catch (e) {
@@ -898,7 +943,9 @@
           style: request.theme,
           ratio: request.ratio,
           quality: request.quality,
-          posted: false
+          posted: false,
+          note: data.note || '',          // what Aura understood (Smart), in the page's language
+          thought: data.thought || ''     // the prompt it wrote for the image model
         };
       }
       item.createdAt = Number(item.id) || Date.now();
@@ -1100,6 +1147,8 @@
     frame.dataset.ratio = ratio;
     if (prefs.layers) setLayersMode(true);
     addOn = !!prefs.add;
+    smartOn = prefs.smart !== false;           // on unless it was switched off
+    smartBtn.setAttribute('aria-pressed', String(smartOn));
     applyAddMode();             // greyed out until a picture is on show
 
     renderHistory();
