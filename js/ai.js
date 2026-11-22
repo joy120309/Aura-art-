@@ -11,6 +11,7 @@
   const editBtn = $('aiEditBtn');
   const postBtn = $('aiPostBtn');
   const postLabel = $('aiPostLabel');
+  const deleteBtn = $('aiDeleteBtn');
   const historyWrap = $('aiHistoryWrap');
   const historyEl = $('aiHistory');
   const panel = $('aiPanel');
@@ -35,9 +36,9 @@
   const studioBtn = $('aiStudioBtn');
   const gifBtn = $('aiGifBtn');
 
-  const HISTORY_KEY = 'aura-ai-history';
+  const HISTORY_KEY = 'aura-ai-history';     // the old per-tab history, imported once
   const PREFS_KEY = 'aura-ai-prefs';
-  const MAX_HISTORY = 12;
+  const MAX_HISTORY = 60;                    // pictures kept on this device (the newest ones)
   const REQUEST_TIMEOUT_MS = 175000;
   const RATIOS = { landscape: '3 / 2', square: '1 / 1', portrait: '2 / 3' };
   // Gallery posts live inside a Firestore document (1 MiB cap) and are shown at
@@ -49,7 +50,9 @@
   let quality = 'standard';
   let reference = null;   // data URL of the optional starting image
   let busy = false;
-  let history = [];       // newest first: { id, url, prompt, style, ratio, quality, posted }
+  // Newest first: { id, createdAt, thumb, prompt, style, ratio, quality, posted, url, layers }.
+  // `url` (and `layers`) are only in memory for the picture on show; the rest is on disk.
+  let history = [];
   let current = null;     // the history item on show
   let timer = null;
   let startedAt = 0;
@@ -351,10 +354,10 @@
       btn.style.setProperty('--ar', RATIOS[item.ratio] || RATIOS.landscape);
       btn.title = item.prompt || '';
       const img = document.createElement('img');
-      img.src = item.url;
+      img.src = item.thumb || item.url;
       img.alt = '';
       btn.appendChild(img);
-      btn.addEventListener('click', () => { if (!busy) show(item, false); });
+      btn.addEventListener('click', () => openItem(item));
       historyEl.appendChild(btn);
     });
   }
@@ -372,8 +375,10 @@
     }
     actions.hidden = false;
     updatePostButton();
-    // Only the picture on show keeps its layers decoded in memory.
-    history.forEach((h) => { if (h !== item && h.layers) h.layers.forEach((l) => { l.img = null; }); });
+    // Only the picture on show is kept in memory; the others are read from disk when opened.
+    history.forEach((h) => {
+      if (h !== item && h.thumb) { h.url = null; h.layers = undefined; }
+    });
     renderLayerChips(item);
     gifBtn.hidden = false;
     renderHistory(animate ? item.id : null);
@@ -389,39 +394,198 @@
     }
   }
 
-  // The latest pictures survive a refresh (this tab only); if the browser's
-  // storage fills up, the oldest ones are dropped first.
-  function saveHistory() {
-    // Layers are far too big to keep; after a refresh a layered picture is just the picture.
-    let list = history.slice(0, MAX_HISTORY).map(({ layers, ...plain }) => plain);
-    try {
-      while (list.length) {
-        try {
-          sessionStorage.setItem(HISTORY_KEY, JSON.stringify(list));
-          return;
-        } catch (e) {
-          list = list.slice(0, -1);
-        }
-      }
-      sessionStorage.removeItem(HISTORY_KEY);
-    } catch (e) { /* storage unavailable: history lasts for this page view */ }
+  // ---------- Your pictures, kept on this device ----------
+  // Every picture you make is saved in this browser (IndexedDB, one set per account), so
+  // it is still here after a refresh, a closed tab or a new visit, layers included. The
+  // strip only needs the small records; a picture and its layers are read when opened.
+  let dbPromise = null;
+  function openDb() {
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+        const request = indexedDB.open('aura-ai', 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore('meta', { keyPath: 'key' });   // small: what the strip shows
+          request.result.createObjectStore('full', { keyPath: 'key' });   // the picture and its layers
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      dbPromise.catch(() => { dbPromise = null; });
+    }
+    return dbPromise;
   }
 
-  function loadHistory() {
-    const saved = readJSON('session', HISTORY_KEY, []);
-    if (!Array.isArray(saved)) return [];
-    return saved
-      .filter((i) => i && typeof i.id === 'string' && typeof i.url === 'string' && i.url.startsWith('data:image/'))
-      .map((i) => ({
+  const transactionDone = (tx) => new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('The write was cancelled'));
+  });
+  const requestResult = (request) => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const sortNewest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+
+  // A small picture for the strip (about 10 KB), so showing dozens costs nothing.
+  async function makeStripThumb(url, itemRatio) {
+    const img = await loadImage(url);
+    const h = 144;
+    const w = Math.round(h * (itemRatio === 'square' ? 1 : itemRatio === 'portrait' ? 2 / 3 : 3 / 2));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    const cover = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    c.drawImage(img, (w - img.naturalWidth * cover) / 2, (h - img.naturalHeight * cover) / 2, img.naturalWidth * cover, img.naturalHeight * cover);
+    return canvas.toDataURL('image/jpeg', 0.78);
+  }
+
+  // Writes the record (and, with `full`, the picture itself) and drops the oldest beyond MAX_HISTORY.
+  async function saveItem(item, full = true) {
+    const user = firebase.auth().currentUser;
+    if (!user || !item.thumb) return;
+    const { url, layers } = item;       // as they are now, whatever is opened next
+    try {
+      const db = await openDb();
+      const key = `${user.uid}/${item.id}`;
+      const tx = db.transaction(['meta', 'full'], 'readwrite');
+      tx.objectStore('meta').put({
+        key, uid: user.uid, id: item.id, createdAt: item.createdAt, prompt: item.prompt, style: item.style,
+        ratio: item.ratio, quality: item.quality, posted: !!item.posted, thumb: item.thumb,
+        hasLayers: !!(layers && layers.length)
+      });
+      if (full && url) {
+        tx.objectStore('full').put({
+          key,
+          url,
+          layers: layers ? layers.map((l) => ({ name: l.name, url: l.url, thumb: l.thumb, visible: l.visible })) : null
+        });
+      }
+      await transactionDone(tx);
+      // Older pictures beyond the limit go (keys sort by time: ids are millisecond clocks).
+      const range = IDBKeyRange.bound(user.uid + '/', user.uid + '/￿');
+      const keys = await requestResult(db.transaction('meta').objectStore('meta').getAllKeys(range));
+      if (keys.length > MAX_HISTORY) {
+        const drop = db.transaction(['meta', 'full'], 'readwrite');
+        keys.slice(0, keys.length - MAX_HISTORY).forEach((k) => { drop.objectStore('meta').delete(k); drop.objectStore('full').delete(k); });
+        await transactionDone(drop);
+      }
+    } catch (err) {
+      console.warn('Could not save the picture on this device:', err);
+    }
+  }
+
+  async function removeSaved(item) {
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+    try {
+      const db = await openDb();
+      const tx = db.transaction(['meta', 'full'], 'readwrite');
+      tx.objectStore('meta').delete(`${user.uid}/${item.id}`);
+      tx.objectStore('full').delete(`${user.uid}/${item.id}`);
+      await transactionDone(tx);
+    } catch (err) {
+      console.warn('Could not remove the picture:', err);
+    }
+  }
+
+  const isDataImage = (s) => typeof s === 'string' && s.startsWith('data:image/');
+
+  // Reads the picture itself (and its layers) into memory; false if it is gone or damaged.
+  async function loadFull(item) {
+    if (item.url) return true;
+    const user = firebase.auth().currentUser;
+    if (!user) return false;
+    try {
+      const db = await openDb();
+      const record = await requestResult(db.transaction('full').objectStore('full').get(`${user.uid}/${item.id}`));
+      if (!record || !isDataImage(record.url)) return false;
+      item.url = record.url;
+      item.layers = Array.isArray(record.layers)
+        ? record.layers.filter((l) => l && isDataImage(l.url) && isDataImage(l.thumb))
+          .map((l) => ({ name: String(l.name || '').slice(0, 40), url: l.url, thumb: l.thumb, visible: l.visible !== false, img: null }))
+        : undefined;
+      return true;
+    } catch (err) {
+      console.warn('Could not read the picture:', err);
+      return false;
+    }
+  }
+
+  async function loadHistory(uid) {
+    const db = await openDb();
+    const range = IDBKeyRange.bound(uid + '/', uid + '/￿');
+    const records = await requestResult(db.transaction('meta').objectStore('meta').getAll(range));
+    return records
+      .filter((r) => r && typeof r.id === 'string' && isDataImage(r.thumb))
+      .map((r) => ({
+        id: r.id,
+        createdAt: Number(r.createdAt) || Number(r.id) || 0,
+        thumb: r.thumb,
+        url: null,
+        prompt: String(r.prompt || ''),
+        style: String(r.style || ''),
+        ratio: RATIOS[r.ratio] ? r.ratio : 'landscape',
+        quality: r.quality === 'detailed' ? 'detailed' : 'standard',
+        posted: !!r.posted
+      }))
+      .sort(sortNewest)
+      .slice(0, MAX_HISTORY);
+  }
+
+  // The per-tab history of earlier versions (pictures only): moved to the device once.
+  async function importSessionHistory() {
+    const old = readJSON('session', HISTORY_KEY, []);
+    if (!Array.isArray(old) || !old.length) return;
+    const known = new Set(history.map((h) => h.id));
+    for (const i of old) {
+      if (!i || typeof i.id !== 'string' || known.has(i.id) || !isDataImage(i.url)) continue;
+      const item = {
         id: i.id,
+        createdAt: Number(i.id) || Date.now(),
         url: i.url,
         prompt: String(i.prompt || ''),
         style: String(i.style || ''),
         ratio: RATIOS[i.ratio] ? i.ratio : 'landscape',
         quality: i.quality === 'detailed' ? 'detailed' : 'standard',
         posted: !!i.posted
-      }))
-      .slice(0, MAX_HISTORY);
+      };
+      try { item.thumb = await makeStripThumb(item.url, item.ratio); } catch (e) { continue; }
+      await saveItem(item);
+      item.url = null;
+      history.push(item);
+    }
+    history.sort(sortNewest);
+    history = history.slice(0, MAX_HISTORY);
+    try { sessionStorage.removeItem(HISTORY_KEY); } catch (e) { /* optional */ }
+  }
+
+  // Brings the saved pictures back (once the account is known) and shows the newest.
+  async function restoreHistory() {
+    const user = firebase.auth().currentUser || await authReady;
+    try {
+      const saved = await loadHistory(user.uid);
+      const known = new Set(history.map((h) => h.id));          // anything made while this loaded
+      history = [...history, ...saved.filter((h) => !known.has(h.id))].sort(sortNewest).slice(0, MAX_HISTORY);
+      await importSessionHistory();
+    } catch (err) {
+      console.warn('Could not read your saved pictures:', err);
+    }
+    renderHistory();
+    if (!current && history.length) await openItem(history[0]);
+  }
+
+  // Opens a picture from the strip (reading it from disk first if it isn't in memory).
+  async function openItem(item) {
+    if (busy) return;
+    if (!(await loadFull(item))) {      // gone or damaged: forget it
+      history = history.filter((h) => h !== item);
+      removeSaved(item);
+      renderHistory();
+      return;
+    }
+    show(item, false);
   }
 
   // ---------- Layered pictures ----------
@@ -553,11 +717,12 @@
   async function toggleLayer(item, layer) {
     layer.visible = !layer.visible;
     await flattenItem(item);
-    if (current !== item) return;
+    item.thumb = await makeStripThumb(item.url, item.ratio);
+    if (current !== item) { saveItem(item); return; }
     image.src = item.url;
     renderLayerChips(item);
     renderHistory();
-    saveHistory();
+    saveItem(item);
   }
 
   // ---------- Generate ----------
@@ -615,8 +780,10 @@
           posted: false
         };
       }
+      item.createdAt = Number(item.id) || Date.now();
+      item.thumb = await makeStripThumb(item.url, item.ratio);
       history = [item, ...history].slice(0, MAX_HISTORY);
-      saveHistory();
+      saveItem(item);                      // kept on this device from now on
       showAllowance(data.allowance);
       setBusy(false);
       show(item);
@@ -723,12 +890,29 @@
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       item.posted = true;
-      saveHistory();
+      saveItem(item, false);
       if (current === item) updatePostButton();
       window.showToast(t('postedStatus'), 'success');
     } catch (err) {
       if (current === item) postBtn.disabled = false;
       window.showToast(t('statusErrorPrefix') + err.message, 'error');
+    }
+  });
+
+  // Removes the picture on show from the saved pictures.
+  deleteBtn.addEventListener('click', async () => {
+    const item = current;
+    if (!item || busy || !confirm(t('aiDeleteConfirm'))) return;
+    history = history.filter((h) => h !== item);
+    current = null;
+    await removeSaved(item);
+    if (history.length) {
+      await openItem(history[0]);
+    } else {
+      layerBar.hidden = true;
+      gifBtn.hidden = true;
+      showCurrentOrEmpty();
+      renderHistory();
     }
   });
 
@@ -752,9 +936,8 @@
     frame.dataset.ratio = ratio;
     if (prefs.layers) setLayersMode(true);
 
-    history = loadHistory();
-    if (history.length) show(history[0], false);
-    else renderHistory();
+    renderHistory();
+    restoreHistory();       // your saved pictures come back as soon as the account is known
     loadAllowance();
   })();
 })();

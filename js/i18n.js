@@ -81,7 +81,8 @@
     'gpAddText', 'gpTextDefault', 'gpTextPlaceholder', 'gpTextOutline', 'gpFontBold',
     'gpFontClean', 'gpFontSerif', 'gpFontHand', 'gpFontMono', 'gpDuplicateTitle',
     'gpPost', 'gpPostTooBig', 'gpRestored',
-    'aiAllowanceHour', 'aiAllowanceDay', 'aiErrRateHours', 'aiErrCapacity'
+    'aiAllowanceHour', 'aiAllowanceDay', 'aiErrRateHours', 'aiErrCapacity',
+    'aiDeletePicture', 'aiDeleteTitle', 'aiDeleteConfirm'
   ];
 
   const DICT = {
@@ -188,7 +189,7 @@
       aiEmptyTitle: 'Your artwork will appear here', aiEmptyHint: 'Write a prompt and press Generate.',
       aiDownload: 'Download', aiPostBtn: 'Post to gallery',
       aiPosted: 'Posted', aiUseAsRef: 'Edit this image',
-      aiHistoryTitle: 'Recent creations', aiErrEmpty: 'Write a prompt first.',
+      aiHistoryTitle: 'Your pictures · saved on this device', aiErrEmpty: 'Write a prompt first.',
       aiErrBlocked: "That prompt can't be turned into an image. Try describing something different.",
       aiErrBusy: 'Aura is busy right now. Please try again in a moment.', aiErrRate: "You've reached the limit for now. Try again in {n} min.",
       aiErrNetwork: "Couldn't reach the server. Check your connection and try again.",
@@ -258,7 +259,10 @@
       aiAllowanceHour: '{n} images left this hour',
       aiAllowanceDay: '{n} images left today',
       aiErrRateHours: "You've reached today's limit. Try again in about {n} h.",
-      aiErrCapacity: "Aura has used up today's image budget. Please try again later."
+      aiErrCapacity: "Aura has used up today's image budget. Please try again later.",
+      aiDeletePicture: 'Remove',
+      aiDeleteTitle: 'Remove this picture from your saved pictures',
+      aiDeleteConfirm: "Remove this picture from your saved pictures? It can't be brought back."
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -350,7 +354,7 @@
       aiEmptyTitle: '여기에 작품이 나타나요', aiEmptyHint: '프롬프트를 입력하고 생성하기를 눌러 보세요.',
       aiDownload: '다운로드', aiPostBtn: '갤러리에 게시',
       aiPosted: '게시됨', aiUseAsRef: '이 이미지 수정하기',
-      aiHistoryTitle: '최근 작품', aiErrEmpty: '먼저 프롬프트를 입력해 주세요.',
+      aiHistoryTitle: '내 그림 · 이 기기에 저장돼요', aiErrEmpty: '먼저 프롬프트를 입력해 주세요.',
       aiErrBlocked: '이 프롬프트로는 이미지를 만들 수 없어요. 다른 내용으로 설명해 보세요.', aiErrBusy: '지금은 Aura가 바빠요. 잠시 후 다시 시도해 주세요.',
       aiErrRate: '지금은 사용 한도에 도달했어요. {n}분 후에 다시 시도해 주세요.', aiErrNetwork: '서버에 연결할 수 없어요. 연결 상태를 확인하고 다시 시도해 주세요.',
       aiErrGeneric: '그리는 중에 문제가 생겼어요. 다시 시도해 주세요.', aiErrFile: '이 파일은 사용할 수 없어요. PNG, JPEG 또는 WebP 이미지를 선택해 주세요.',
@@ -419,7 +423,10 @@
       aiAllowanceHour: '이번 시간에 {n}장 더 만들 수 있어요',
       aiAllowanceDay: '오늘 {n}장 더 만들 수 있어요',
       aiErrRateHours: '오늘 사용 한도에 도달했어요. 약 {n}시간 후에 다시 시도해 주세요.',
-      aiErrCapacity: '오늘 만들 수 있는 이미지 한도를 모두 썼어요. 나중에 다시 시도해 주세요.'
+      aiErrCapacity: '오늘 만들 수 있는 이미지 한도를 모두 썼어요. 나중에 다시 시도해 주세요.',
+      aiDeletePicture: '삭제',
+      aiDeleteTitle: '저장된 그림에서 이 그림 삭제',
+      aiDeleteConfirm: '저장된 그림에서 이 그림을 삭제할까요? 되돌릴 수 없어요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -511,7 +518,7 @@
       aiEmptyTitle: 'ここに作品が表示されます', aiEmptyHint: 'プロンプトを入力して「生成」を押してください。',
       aiDownload: 'ダウンロード', aiPostBtn: 'ギャラリーに投稿',
       aiPosted: '投稿済み', aiUseAsRef: 'この画像を編集',
-      aiHistoryTitle: '最近の作品', aiErrEmpty: '先にプロンプトを入力してください。',
+      aiHistoryTitle: 'マイ作品 · この端末に保存されます', aiErrEmpty: '先にプロンプトを入力してください。',
       aiErrBlocked: 'このプロンプトでは画像を作成できません。別の内容で試してください。', aiErrBusy: 'ただいまAuraが混み合っています。しばらくしてからもう一度お試しください。',
       aiErrRate: '現在の利用上限に達しました。{n}分後にもう一度お試しください。', aiErrNetwork: 'サーバーに接続できませんでした。接続を確認してもう一度お試しください。',
       aiErrGeneric: '描画中に問題が発生しました。もう一度お試しください。', aiErrFile: 'このファイルは使えません。PNG、JPEG、WebPの画像を選んでください。',
@@ -579,7 +586,10 @@
       aiAllowanceHour: 'この1時間にあと{n}枚つくれます',
       aiAllowanceDay: '今日はあと{n}枚つくれます',
       aiErrRateHours: '本日の利用上限に達しました。約{n}時間後にもう一度お試しください。',
-      aiErrCapacity: '本日の画像生成の上限に達しました。しばらくしてからもう一度お試しください。'
+      aiErrCapacity: '本日の画像生成の上限に達しました。しばらくしてからもう一度お試しください。',
+      aiDeletePicture: '削除',
+      aiDeleteTitle: '保存した作品からこの絵を削除',
+      aiDeleteConfirm: '保存した作品からこの絵を削除しますか？元に戻せません。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -670,7 +680,7 @@
       aiEmptyTitle: '你的作品会出现在这里', aiEmptyHint: '输入提示词，然后点击“生成”。',
       aiDownload: '下载', aiPostBtn: '发布到画廊',
       aiPosted: '已发布', aiUseAsRef: '编辑这张图片',
-      aiHistoryTitle: '最近作品', aiErrEmpty: '请先输入提示词。',
+      aiHistoryTitle: '我的作品 · 保存在此设备', aiErrEmpty: '请先输入提示词。',
       aiErrBlocked: '无法根据这个提示词生成图片，请换一种描述试试。', aiErrBusy: 'Aura 现在有点忙，请稍后再试。',
       aiErrRate: '暂时达到使用上限，请 {n} 分钟后再试。', aiErrNetwork: '无法连接到服务器，请检查网络后重试。',
       aiErrGeneric: '绘制时出了点问题，请重试。', aiErrFile: '无法使用这个文件，请选择 PNG、JPEG 或 WebP 图片。',
@@ -738,7 +748,10 @@
       aiAllowanceHour: '这一小时还可以生成 {n} 张',
       aiAllowanceDay: '今天还可以生成 {n} 张',
       aiErrRateHours: '已达到今天的使用上限，请约 {n} 小时后再试。',
-      aiErrCapacity: '今天的图片额度已用完，请稍后再试。'
+      aiErrCapacity: '今天的图片额度已用完，请稍后再试。',
+      aiDeletePicture: '删除',
+      aiDeleteTitle: '从已保存的作品中删除这张图',
+      aiDeleteConfirm: '要从已保存的作品中删除这张图吗？删除后无法恢复。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -831,7 +844,7 @@
       aiEmptyTitle: 'Tu obra aparecerá aquí', aiEmptyHint: 'Escribe una instrucción y pulsa Generar.',
       aiDownload: 'Descargar', aiPostBtn: 'Publicar en la galería',
       aiPosted: 'Publicado', aiUseAsRef: 'Editar esta imagen',
-      aiHistoryTitle: 'Creaciones recientes', aiErrEmpty: 'Escribe primero una instrucción.',
+      aiHistoryTitle: 'Tus imágenes · guardadas en este dispositivo', aiErrEmpty: 'Escribe primero una instrucción.',
       aiErrBlocked: 'No se puede crear una imagen con esa instrucción. Prueba a describir algo distinto.',
       aiErrBusy: 'Aura está ocupada ahora mismo. Inténtalo de nuevo en un momento.',
       aiErrRate: 'Has alcanzado el límite por ahora. Inténtalo de nuevo en {n} min.',
@@ -902,7 +915,10 @@
       aiAllowanceHour: 'Te quedan {n} imágenes esta hora',
       aiAllowanceDay: 'Te quedan {n} imágenes hoy',
       aiErrRateHours: 'Has alcanzado el límite de hoy. Inténtalo de nuevo en unas {n} h.',
-      aiErrCapacity: 'Aura ha agotado el presupuesto de imágenes de hoy. Inténtalo más tarde.'
+      aiErrCapacity: 'Aura ha agotado el presupuesto de imágenes de hoy. Inténtalo más tarde.',
+      aiDeletePicture: 'Quitar',
+      aiDeleteTitle: 'Quitar esta imagen de tus imágenes guardadas',
+      aiDeleteConfirm: '¿Quitar esta imagen de tus imágenes guardadas? No se puede recuperar.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -995,7 +1011,7 @@
       aiEmptyTitle: 'Votre œuvre apparaîtra ici', aiEmptyHint: 'Écrivez une consigne et appuyez sur Générer.',
       aiDownload: 'Télécharger', aiPostBtn: 'Publier dans la galerie',
       aiPosted: 'Publié', aiUseAsRef: 'Modifier cette image',
-      aiHistoryTitle: 'Créations récentes', aiErrEmpty: 'Écrivez d’abord une consigne.',
+      aiHistoryTitle: 'Vos images · enregistrées sur cet appareil', aiErrEmpty: 'Écrivez d’abord une consigne.',
       aiErrBlocked: 'Cette consigne ne peut pas devenir une image. Essayez de décrire autre chose.',
       aiErrBusy: 'Aura est très sollicitée en ce moment. Réessayez dans un instant.',
       aiErrRate: 'Vous avez atteint la limite pour le moment. Réessayez dans {n} min.',
@@ -1067,7 +1083,10 @@
       aiAllowanceHour: 'Il vous reste {n} images cette heure',
       aiAllowanceDay: 'Il vous reste {n} images aujourd’hui',
       aiErrRateHours: 'Vous avez atteint la limite d’aujourd’hui. Réessayez dans environ {n} h.',
-      aiErrCapacity: 'Aura a épuisé le budget d’images du jour. Réessayez plus tard.'
+      aiErrCapacity: 'Aura a épuisé le budget d’images du jour. Réessayez plus tard.',
+      aiDeletePicture: 'Retirer',
+      aiDeleteTitle: 'Retirer cette image de vos images enregistrées',
+      aiDeleteConfirm: 'Retirer cette image de vos images enregistrées ? Elle ne pourra pas être récupérée.'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1160,7 +1179,7 @@
       aiEmptyTitle: 'Dein Kunstwerk erscheint hier', aiEmptyHint: 'Schreibe einen Prompt und drücke auf Erstellen.',
       aiDownload: 'Herunterladen', aiPostBtn: 'In der Galerie posten',
       aiPosted: 'Gepostet', aiUseAsRef: 'Dieses Bild bearbeiten',
-      aiHistoryTitle: 'Zuletzt erstellt', aiErrEmpty: 'Schreibe zuerst einen Prompt.',
+      aiHistoryTitle: 'Deine Bilder · auf diesem Gerät gespeichert', aiErrEmpty: 'Schreibe zuerst einen Prompt.',
       aiErrBlocked: 'Aus diesem Prompt lässt sich kein Bild erstellen. Beschreibe etwas anderes.',
       aiErrBusy: 'Aura ist gerade ausgelastet. Bitte versuche es gleich noch einmal.',
       aiErrRate: 'Du hast das Limit vorerst erreicht. Versuche es in {n} Min. erneut.',
@@ -1232,7 +1251,10 @@
       aiAllowanceHour: 'Noch {n} Bilder in dieser Stunde',
       aiAllowanceDay: 'Noch {n} Bilder heute',
       aiErrRateHours: 'Du hast das Tageslimit erreicht. Versuche es in etwa {n} Std. erneut.',
-      aiErrCapacity: 'Aura hat das heutige Bilderkontingent aufgebraucht. Bitte versuche es später erneut.'
+      aiErrCapacity: 'Aura hat das heutige Bilderkontingent aufgebraucht. Bitte versuche es später erneut.',
+      aiDeletePicture: 'Entfernen',
+      aiDeleteTitle: 'Dieses Bild aus deinen gespeicherten Bildern entfernen',
+      aiDeleteConfirm: 'Dieses Bild aus deinen gespeicherten Bildern entfernen? Es lässt sich nicht wiederherstellen.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1325,7 +1347,7 @@
       aiEmptyTitle: 'La tua opera apparirà qui', aiEmptyHint: 'Scrivi un prompt e premi Genera.',
       aiDownload: 'Scarica', aiPostBtn: 'Pubblica nella galleria',
       aiPosted: 'Pubblicato', aiUseAsRef: 'Modifica questa immagine',
-      aiHistoryTitle: 'Creazioni recenti', aiErrEmpty: 'Scrivi prima un prompt.',
+      aiHistoryTitle: 'Le tue immagini · salvate su questo dispositivo', aiErrEmpty: 'Scrivi prima un prompt.',
       aiErrBlocked: 'Da questo prompt non si può creare un’immagine. Prova a descrivere qualcosa di diverso.',
       aiErrBusy: 'Aura è occupata in questo momento. Riprova tra poco.', aiErrRate: 'Hai raggiunto il limite per ora. Riprova tra {n} min.',
       aiErrNetwork: 'Impossibile raggiungere il server. Controlla la connessione e riprova.',
@@ -1395,7 +1417,10 @@
       aiAllowanceHour: 'Ti restano {n} immagini in quest’ora',
       aiAllowanceDay: 'Ti restano {n} immagini oggi',
       aiErrRateHours: 'Hai raggiunto il limite di oggi. Riprova tra circa {n} h.',
-      aiErrCapacity: 'Aura ha esaurito il budget di immagini di oggi. Riprova più tardi.'
+      aiErrCapacity: 'Aura ha esaurito il budget di immagini di oggi. Riprova più tardi.',
+      aiDeletePicture: 'Rimuovi',
+      aiDeleteTitle: 'Rimuovi questa immagine dalle immagini salvate',
+      aiDeleteConfirm: 'Rimuovere questa immagine dalle immagini salvate? Non si può recuperare.'
     }
   };
 

@@ -1007,7 +1007,10 @@
     dirty = true;
     cloudDirty = true;
     clearTimeout(localTimer);
-    localTimer = setTimeout(flushLocal, LOCAL_SAVE_DELAY);
+    // A moment after you stop, the drawing is on this device; the chip says so for a couple of seconds.
+    localTimer = setTimeout(async () => {
+      if (await flushLocal()) setSaveStatus(t('savedStatus'), 'success');
+    }, LOCAL_SAVE_DELAY);
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(() => syncCloud(false), CLOUD_SAVE_DELAY);
   }
