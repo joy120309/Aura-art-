@@ -215,10 +215,16 @@
   layersToggle.addEventListener('change', () => setLayersMode(layersToggle.checked));
 
   // ---------- Add to this picture ----------
-  // With this on, a prompt doesn't make a new picture: the picture on show goes along and the
-  // model keeps it as it is, adding only what the prompt describes. It needs a picture on show;
-  // the choice is remembered, but only takes effect while there is one.
-  const adding = () => addOn && !!current;
+  // With this on, a prompt doesn't make a new picture: a picture goes along and the model keeps
+  // it as it is, adding only what the prompt describes. That is the starting image if one is
+  // attached, else the picture on show. The choice is remembered, but only takes effect while
+  // there is a picture to add to.
+  function addBase() {
+    if (reference) return { url: reference, ratio, fromUpload: true };   // `ratio` follows the attached image
+    if (current) return { url: current.url, ratio: current.ratio, fromUpload: false };
+    return null;
+  }
+  const adding = () => addOn && !!addBase();
 
   // Points an element at another translation key (and shows it right away).
   function setKey(el, key) {
@@ -227,16 +233,18 @@
   }
 
   function applyAddMode() {
-    const active = adding();
+    const base = addBase();
+    const active = addOn && !!base;
     addToggle.checked = addOn;
-    addToggle.disabled = !current;
-    addRow.classList.toggle('disabled', !current);
-    setKey(addHint, current ? 'aiAddHint' : 'aiAddHintNone');
+    addToggle.disabled = !base;
+    addRow.classList.toggle('disabled', !base);
+    setKey(addHint, base ? 'aiAddHint' : 'aiAddHintNone');
     panel.classList.toggle('adding', active);
     // What an addition doesn't use is greyed out: the format follows the picture, there is no
-    // starting image or layer split, and the style stays the picture's own.
+    // layer split, and the style stays the picture's own. (An attached image stays usable: it
+    // is the picture to add to.)
     formatEl.classList.toggle('disabled', layersOn || active);
-    refBox.classList.toggle('disabled', layersOn || active);
+    refBox.classList.toggle('disabled', layersOn);
     styleEl.disabled = active;
     setKey(promptLabel, active ? 'aiAddPrompt' : 'promptLabel');
     const holder = active ? 'aiAddPlaceholder' : 'aiPromptPlaceholder';
@@ -248,7 +256,6 @@
 
   addToggle.addEventListener('change', () => {
     addOn = addToggle.checked;
-    if (addOn && reference) clearReference();     // the picture on show is the starting point now
     applyAddMode();
     savePrefs();
     if (addOn) promptEl.focus();
@@ -264,13 +271,12 @@
 
   // ---------- Optional starting image ----------
   function setReference(url, aspect) {
-    if (addOn) { addOn = false; savePrefs(); }       // a starting image means a new picture made from it
     reference = url;
     refThumb.src = url;
     refChip.classList.remove('hidden');
     refBox.classList.add('has-image');
-    applyAddMode();                                  // (this also refreshes the layers switch)
     if (aspect) setRatio(aspect > 1.2 ? 'landscape' : aspect < 0.83 ? 'portrait' : 'square');
+    applyAddMode();                                  // (this also refreshes the layers switch)
   }
 
   function clearReference() {
@@ -279,7 +285,7 @@
     refChip.classList.add('hidden');
     refBox.classList.remove('has-image');
     refFile.value = '';
-    updateLayersAvailability();
+    applyAddMode();                                  // the picture to add to may be another one now
   }
 
   // Re-encode what the user picks: a phone photo can be many MB, and the model
@@ -792,7 +798,7 @@
   // ---------- Generate ----------
   async function generate() {
     if (busy) return;
-    const addTo = adding() ? current : null;     // the picture on show, when the prompt adds to it
+    const addTo = adding() ? addBase() : null;   // the picture the prompt adds to, when it adds
     const layered = layersOn && !reference && !addTo;
     // An addition keeps the picture's own shape and style.
     const request = { prompt: promptEl.value.trim(), theme: addTo ? '' : styleEl.value, ratio: addTo ? addTo.ratio : ratio, quality };
@@ -853,6 +859,7 @@
       showAllowance(data.allowance);
       setBusy(false);
       show(item);
+      if (addTo && addTo.fromUpload) clearReference();     // the new picture is what the next addition goes onto
       if (window.matchMedia('(max-width: 980px)').matches) {
         frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }

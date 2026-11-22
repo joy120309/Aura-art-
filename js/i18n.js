@@ -282,7 +282,7 @@
       textureEmptyHint: 'This layer is empty. The texture will show on whatever you draw on it.',
       aiAddLabel: 'Add to this picture',
       aiAddHint: 'Keeps the picture you see and only adds what you write.',
-      aiAddHintNone: 'Make or open a picture first, then you can add to it.',
+      aiAddHintNone: 'Make, open or attach a picture first, then you can add to it.',
       aiAddPrompt: 'What should I add?',
       aiAddPlaceholder: 'For example: a rainbow over the hills, or a small boat on the lake…',
       aiAddGenerate: 'Add to picture'
@@ -463,7 +463,7 @@
       textureEmptyHint: '이 레이어가 비어 있어요. 텍스처는 이 레이어에 그린 부분에 나타나요.',
       aiAddLabel: '이 그림에 추가하기',
       aiAddHint: '지금 보이는 그림은 그대로 두고, 적은 것만 더해요.',
-      aiAddHintNone: '먼저 그림을 만들거나 열어 주세요. 그러면 거기에 추가할 수 있어요.',
+      aiAddHintNone: '먼저 그림을 만들거나 열거나 첨부해 주세요. 그러면 거기에 추가할 수 있어요.',
       aiAddPrompt: '무엇을 추가할까요?',
       aiAddPlaceholder: '예: 언덕 위의 무지개, 호수 위의 작은 배…',
       aiAddGenerate: '그림에 추가하기'
@@ -643,7 +643,7 @@
       textureEmptyHint: 'このレイヤーは空です。テクスチャは、このレイヤーに描いた部分に表示されます。',
       aiAddLabel: 'この絵に追加する',
       aiAddHint: '今見えている絵はそのまま残し、書いたものだけを描き足します。',
-      aiAddHintNone: 'まず絵を作るか開いてください。そこに描き足せます。',
+      aiAddHintNone: 'まず絵を作る・開く・添付してください。そこに描き足せます。',
       aiAddPrompt: '何を追加しますか？',
       aiAddPlaceholder: '例：丘の上の虹、湖に浮かぶ小さなボート…',
       aiAddGenerate: '絵に追加する'
@@ -822,7 +822,7 @@
       textureEmptyHint: '这个图层还是空的。纹理会显示在你在该图层上绘制的内容上。',
       aiAddLabel: '在这幅画上添加',
       aiAddHint: '保留你现在看到的画面，只添加你写的内容。',
-      aiAddHintNone: '请先生成或打开一幅画，然后就可以在上面添加内容。',
+      aiAddHintNone: '请先生成、打开或添加一幅画，然后就可以在上面添加内容。',
       aiAddPrompt: '要添加什么？',
       aiAddPlaceholder: '例如：山丘上的彩虹、湖面上的小船…',
       aiAddGenerate: '添加到画中'
@@ -1006,7 +1006,7 @@
       textureEmptyHint: 'Esta capa está vacía. La textura se verá sobre lo que dibujes en ella.',
       aiAddLabel: 'Añadir a esta imagen',
       aiAddHint: 'Mantiene la imagen que ves y solo añade lo que escribas.',
-      aiAddHintNone: 'Crea o abre primero una imagen y luego podrás añadirle cosas.',
+      aiAddHintNone: 'Crea, abre o adjunta primero una imagen y luego podrás añadirle cosas.',
       aiAddPrompt: '¿Qué quieres añadir?',
       aiAddPlaceholder: 'Por ejemplo: un arcoíris sobre las colinas, un barquito en el lago…',
       aiAddGenerate: 'Añadir a la imagen'
@@ -1191,7 +1191,7 @@
       textureEmptyHint: 'Ce calque est vide. La texture apparaîtra sur ce que vous y dessinerez.',
       aiAddLabel: 'Ajouter à cette image',
       aiAddHint: "Garde l'image affichée et ajoute seulement ce que vous écrivez.",
-      aiAddHintNone: "Créez ou ouvrez d'abord une image, vous pourrez ensuite y ajouter des éléments.",
+      aiAddHintNone: "Créez, ouvrez ou joignez d'abord une image, vous pourrez ensuite y ajouter des éléments.",
       aiAddPrompt: 'Que faut-il ajouter ?',
       aiAddPlaceholder: 'Par exemple : un arc-en-ciel au-dessus des collines, un petit bateau sur le lac…',
       aiAddGenerate: "Ajouter à l'image"
@@ -1376,7 +1376,7 @@
       textureEmptyHint: 'Diese Ebene ist leer. Die Textur erscheint auf allem, was du darauf zeichnest.',
       aiAddLabel: 'Zu diesem Bild hinzufügen',
       aiAddHint: 'Behält das Bild, das du siehst, und fügt nur hinzu, was du schreibst.',
-      aiAddHintNone: 'Erstelle oder öffne zuerst ein Bild, dann kannst du etwas hinzufügen.',
+      aiAddHintNone: 'Erstelle, öffne oder füge zuerst ein Bild an, dann kannst du etwas hinzufügen.',
       aiAddPrompt: 'Was soll hinzukommen?',
       aiAddPlaceholder: 'Zum Beispiel: ein Regenbogen über den Hügeln, ein kleines Boot auf dem See…',
       aiAddGenerate: 'Zum Bild hinzufügen'
@@ -1559,7 +1559,7 @@
       textureEmptyHint: 'Questo livello è vuoto. La texture comparirà su ciò che disegnerai al suo interno.',
       aiAddLabel: 'Aggiungi a questa immagine',
       aiAddHint: "Mantiene l'immagine che vedi e aggiunge solo ciò che scrivi.",
-      aiAddHintNone: "Crea o apri prima un'immagine, poi potrai aggiungervi qualcosa.",
+      aiAddHintNone: "Crea, apri o allega prima un'immagine, poi potrai aggiungervi qualcosa.",
       aiAddPrompt: 'Cosa vuoi aggiungere?',
       aiAddPlaceholder: 'Per esempio: un arcobaleno sulle colline, una barchetta sul lago…',
       aiAddGenerate: "Aggiungi all'immagine"
