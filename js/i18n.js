@@ -88,7 +88,8 @@
     'texture_halftone', 'texture_kraft',
     'aiDeleteAll', 'aiDeleteAllConfirm', 'aiDeleteAlsoPost', 'postDeleteBtn', 'postDeleteConfirm', 'postDeleted',
     'textureEmptyHint',
-    'aiAddLabel', 'aiAddHint', 'aiAddHintNone', 'aiAddPrompt', 'aiAddPlaceholder', 'aiAddGenerate'
+    'aiAddLabel', 'aiAddHint', 'aiAddHintNone', 'aiAddPrompt', 'aiAddPlaceholder', 'aiAddGenerate',
+    'aiLayersFromPic'
   ];
 
   const DICT = {
@@ -285,7 +286,8 @@
       aiAddHintNone: 'Make, open or attach a picture first, then you can add to it.',
       aiAddPrompt: 'What should I add?',
       aiAddPlaceholder: 'For example: a rainbow over the hills, or a small boat on the lake…',
-      aiAddGenerate: 'Add to picture'
+      aiAddGenerate: 'Add to picture',
+      aiLayersFromPic: 'Starting from your picture: its main subjects are cut out onto their own layers, and the picture is trimmed to landscape.'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -466,7 +468,8 @@
       aiAddHintNone: '먼저 그림을 만들거나 열거나 첨부해 주세요. 그러면 거기에 추가할 수 있어요.',
       aiAddPrompt: '무엇을 추가할까요?',
       aiAddPlaceholder: '예: 언덕 위의 무지개, 호수 위의 작은 배…',
-      aiAddGenerate: '그림에 추가하기'
+      aiAddGenerate: '그림에 추가하기',
+      aiLayersFromPic: '올린 그림에서 시작해요. 주요 대상이 각자의 레이어로 분리되고, 그림은 가로 비율로 잘려요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -646,7 +649,8 @@
       aiAddHintNone: 'まず絵を作る・開く・添付してください。そこに描き足せます。',
       aiAddPrompt: '何を追加しますか？',
       aiAddPlaceholder: '例：丘の上の虹、湖に浮かぶ小さなボート…',
-      aiAddGenerate: '絵に追加する'
+      aiAddGenerate: '絵に追加する',
+      aiLayersFromPic: '添付した絵から始めます。主な被写体が個別のレイヤーに切り出され、絵は横長にトリミングされます。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -825,7 +829,8 @@
       aiAddHintNone: '请先生成、打开或添加一幅画，然后就可以在上面添加内容。',
       aiAddPrompt: '要添加什么？',
       aiAddPlaceholder: '例如：山丘上的彩虹、湖面上的小船…',
-      aiAddGenerate: '添加到画中'
+      aiAddGenerate: '添加到画中',
+      aiLayersFromPic: '从你的图片开始：主要对象会被抠到各自的图层上，图片会被裁成横向。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -1009,7 +1014,8 @@
       aiAddHintNone: 'Crea, abre o adjunta primero una imagen y luego podrás añadirle cosas.',
       aiAddPrompt: '¿Qué quieres añadir?',
       aiAddPlaceholder: 'Por ejemplo: un arcoíris sobre las colinas, un barquito en el lago…',
-      aiAddGenerate: 'Añadir a la imagen'
+      aiAddGenerate: 'Añadir a la imagen',
+      aiLayersFromPic: 'Parte de tu imagen: sus elementos principales se recortan en capas propias y la imagen se recorta a formato horizontal.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1194,7 +1200,8 @@
       aiAddHintNone: "Créez, ouvrez ou joignez d'abord une image, vous pourrez ensuite y ajouter des éléments.",
       aiAddPrompt: 'Que faut-il ajouter ?',
       aiAddPlaceholder: 'Par exemple : un arc-en-ciel au-dessus des collines, un petit bateau sur le lac…',
-      aiAddGenerate: "Ajouter à l'image"
+      aiAddGenerate: "Ajouter à l'image",
+      aiLayersFromPic: "À partir de votre image : ses principaux sujets sont détourés sur leurs propres calques, et l'image est recadrée en paysage."
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1379,7 +1386,8 @@
       aiAddHintNone: 'Erstelle, öffne oder füge zuerst ein Bild an, dann kannst du etwas hinzufügen.',
       aiAddPrompt: 'Was soll hinzukommen?',
       aiAddPlaceholder: 'Zum Beispiel: ein Regenbogen über den Hügeln, ein kleines Boot auf dem See…',
-      aiAddGenerate: 'Zum Bild hinzufügen'
+      aiAddGenerate: 'Zum Bild hinzufügen',
+      aiLayersFromPic: 'Ausgehend von deinem Bild: Die Hauptmotive werden auf eigene Ebenen freigestellt, und das Bild wird auf Querformat zugeschnitten.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1562,7 +1570,8 @@
       aiAddHintNone: "Crea, apri o allega prima un'immagine, poi potrai aggiungervi qualcosa.",
       aiAddPrompt: 'Cosa vuoi aggiungere?',
       aiAddPlaceholder: 'Per esempio: un arcobaleno sulle colline, una barchetta sul lago…',
-      aiAddGenerate: "Aggiungi all'immagine"
+      aiAddGenerate: "Aggiungi all'immagine",
+      aiLayersFromPic: "Parte dalla tua immagine: i soggetti principali vengono ritagliati su livelli propri e l'immagine viene tagliata in orizzontale."
     }
   };
 

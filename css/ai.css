@@ -435,6 +435,7 @@
 .ai-layers-hint { font-size: 11.5px; line-height: 1.45; color: var(--text-faint); }
 .ai-layers-row.disabled { opacity: .5; pointer-events: none; }
 .ai-add-row { margin-top: 0; }
+.ai-layers-pichint { color: var(--text-dim); }
 /* "Add to this picture" on: the ideas and the style don't apply to an addition */
 .ai-panel.adding .ai-ideas { display: none; }
 .ai-panel.adding #aiStyle { opacity: .45; pointer-events: none; }

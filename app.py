@@ -750,6 +750,21 @@ The canvas is a 3:2 landscape picture. Return:
 Rules: 2 to 4 elements, listed back to front; use 3 or 4 when the idea has that many distinct things. Each element is a solid, recognizable thing that can stand on its own: a character, animal, building, tree, vehicle or prop. Never an effect or particles (no light rays, falling leaves, smoke, rain, sparkles, shadows) and no scenery or ground. "box" is where it sits in the final composition, as fractions of the canvas, with a realistic aspect ratio (a standing figure is taller than wide) and fully inside the canvas. The background alone must still look like a complete, pleasant empty scene. Stay faithful to the idea and don't add people or animals it doesn't imply. No text or lettering anywhere."""
 
 
+# The same split, but the picture already exists (a sketch, a photo, an earlier result).
+LAYER_IMAGE_PLANNER_SYSTEM = """You split the attached picture into separate layers for a layered drawing app. Reply with JSON only. Return:
+{
+  "style": "<one sentence, in English, on the picture's medium, palette, lighting and mood, so that every layer can be redrawn to match it exactly>",
+  "background": "<in English: what is behind and around the main subjects once they are taken away (sky, ground, walls, distant scenery). It must NOT mention any of the elements below>",
+  "elements": [
+    {"name": "<one or two words, written in the language named in the request>",
+     "label": "<the same thing in English, one or two words>",
+     "description": "<in English: ONE self-contained subject exactly as it appears in the picture: pose, facing direction, colors and key details>",
+     "box": {"x": <0-1 left edge>, "y": <0-1 top edge>, "w": <0-1 width>, "h": <0-1 height>}}
+  ]
+}
+Rules: 1 to 4 elements, listed back to front. Choose the main subjects that really are in the picture, are fully visible and clearly stand apart from the scenery: a character, animal, vehicle, building or prop. Skip anything cut off by the picture's edge or that is part of continuous scenery (trees of a forest, hills, clouds, water, ground, crowds), and never an effect or particles (light rays, falling leaves, smoke, rain, sparkles, shadows). If only one subject stands apart, return just that one. "box" is where that element is IN THE PICTURE, as fractions of the picture's width and height (x and y are the top-left corner); make it enclose the whole element tightly. If the user's notes say what to separate, follow them. No text or lettering anywhere."""
+
+
 class PlanError(Exception):
     def __init__(self, code, message, status):
         super().__init__(message)
@@ -793,15 +808,30 @@ def _clean_plan(raw):
     return {"style": _short(raw.get("style"), 300), "background": background, "elements": elements}
 
 
-def _plan_layers(idea, style_label, language):
+def _plan_layers(idea, style_label, language, image=None):
+    """Plans the split. With `image` (a data URL) the plan is read off that picture instead."""
     global _planner_index
-    messages = [
-        {"role": "system", "content": LAYER_PLANNER_SYSTEM},
-        {"role": "user", "content": (
-            f"Idea: {idea}\nRequested style: {style_label or 'your choice; make it cohesive and attractive'}\n"
-            f"Write each element's \"name\" in {language}."
-        )},
-    ]
+    if image:
+        style_text = style_label or "keep the picture's own style"
+        messages = [
+            {"role": "system", "content": LAYER_IMAGE_PLANNER_SYSTEM},
+            {"role": "user", "content": [
+                {"type": "text", "text": (
+                    f"Notes from the user (may be empty): {idea or 'none'}\n"
+                    f"Style: {style_text}\n"
+                    f"Write each element's \"name\" in {language}."
+                )},
+                {"type": "image_url", "image_url": {"url": image, "detail": "high"}},
+            ]},
+        ]
+    else:
+        messages = [
+            {"role": "system", "content": LAYER_PLANNER_SYSTEM},
+            {"role": "user", "content": (
+                f"Idea: {idea}\nRequested style: {style_label or 'your choice; make it cohesive and attractive'}\n"
+                f"Write each element's \"name\" in {language}."
+            )},
+        ]
     response = None
     for index in range(_planner_index, len(LAYER_PLANNER_MODELS)):
         model = LAYER_PLANNER_MODELS[index]
@@ -865,6 +895,35 @@ def _layer_jobs(plan, theme):
     return jobs
 
 
+def _layer_jobs_from_image(plan, theme):
+    """Like _layer_jobs, for a picture that already exists: every layer is an edit of that picture.
+
+    The background is the picture with the elements taken out; each element is that subject on
+    a transparent background. The model may re-frame a subject, so the page fits each one into
+    the box the planner measured on the picture rather than trusting where it was drawn."""
+    style = f" Style: {THEME_LABELS[theme]}." if theme in THEME_LABELS else ""
+    names = ", ".join(element["label"] for element in plan["elements"])
+    jobs = [(
+        "background",
+        f"Edit the attached picture: remove {names} completely and paint in what would naturally be behind "
+        "them, so the empty setting looks complete. Keep everything else exactly as it is: the same scenery, "
+        f"composition, art style, colors and lighting.{style} No text, no watermark.",
+        "landscape",
+        False,
+    )]
+    for element in plan["elements"]:
+        jobs.append((
+            "element",
+            f"From the attached picture keep ONLY this one subject: {_sentence(element['description'])} Keep it "
+            "exactly as it is drawn there, in the same place and at the same size, with the same colors and "
+            f"details, and make everything else transparent: no ground, no shadow, no scenery, no other objects.{style} "
+            "If part of it is hidden behind something, complete it naturally. No text, no watermark.",
+            "landscape",
+            True,
+        ))
+    return jobs
+
+
 @app.route("/api/generate-layers", methods=["POST"])
 def generate_layers():
     uid, failure = _authenticate()
@@ -876,7 +935,15 @@ def generate_layers():
     theme = str(data.get("theme") or "")
     quality_key = data.get("quality") if data.get("quality") in IMAGE_QUALITY else "standard"
     language = LANGUAGE_NAMES.get(data.get("lang"), "English")
-    if not idea:
+    # Split a picture that already exists instead of drawing the layers from an idea.
+    reference = image_url = None
+    if data.get("image"):
+        try:
+            image_url = str(data["image"])
+            reference = _decode_reference(image_url)
+        except ValueError:
+            return _ai_error("bad_image", "That image couldn't be used. Try a PNG, JPEG or WebP.", 400)
+    if not idea and not reference:
         return _ai_error("empty", "Write a prompt first.", 400)
 
     # The plan decides how many images this takes; hold the most it could be
@@ -891,7 +958,11 @@ def generate_layers():
     try:
         started = time.time()
         try:
-            plan = _plan_layers(idea, THEME_LABELS.get(theme, ""), language)
+            planner_image = None
+            if reference:
+                # Rebuilt from the verified bytes, so the label is the file's real type.
+                planner_image = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
+            plan = _plan_layers(idea, THEME_LABELS.get(theme, ""), language, planner_image)
         except PlanError as exc:
             _release_image_slots(uid, claimed)
             return _ai_error(exc.code, exc.message, exc.status)
@@ -904,13 +975,13 @@ def generate_layers():
         needed = 1 + len(plan["elements"])
         _release_image_slots(uid, claimed[needed:])
         claimed = claimed[:needed]
-        jobs = _layer_jobs(plan, theme)
+        jobs = _layer_jobs_from_image(plan, theme) if reference else _layer_jobs(plan, theme)
 
         def draw(job):
             _kind, prompt, ratio, transparent = job
             for attempt in range(2):
                 try:
-                    response, model = _generate_with_fallback(prompt, ratio, quality_key, None, transparent)
+                    response, model = _generate_with_fallback(prompt, ratio, quality_key, reference, transparent)
                 except requests.RequestException as exc:
                     print(f"[layers] image request failed: {exc!r}")
                     response, model = None, None
@@ -947,8 +1018,8 @@ def generate_layers():
             return _ai_error("failed", "The layers couldn't be generated. Try again.", 502)
 
         seconds = time.time() - started
-        print(f"[layers] {model} {IMAGE_QUALITY[quality_key]} plan {planned:.1f}s total {seconds:.1f}s "
-              f"elements {len(elements)}/{len(plan['elements'])}")
+        print(f"[layers] {model} {IMAGE_QUALITY[quality_key]} {'from picture ' if reference else ''}plan {planned:.1f}s "
+              f"total {seconds:.1f}s elements {len(elements)}/{len(plan['elements'])}")
         return jsonify(
             layers=True,
             background={"image": f"data:image/jpeg;base64,{_image_b64(background_response)}"},

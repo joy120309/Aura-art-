@@ -192,7 +192,7 @@
     layersToggle.checked = on;
     // Layers are cut to the studio's 3:2 canvas, so the format is fixed while it's on.
     formatEl.classList.toggle('disabled', on || adding());
-    refBox.classList.toggle('disabled', on || adding());
+    updateLayersPicHint();
     if (on) {
       ratioBeforeLayers = ratio;
       setRatio('landscape');
@@ -203,16 +203,22 @@
     savePrefs();
   }
 
-  // A starting image (or adding to the picture on show) and splitting into layers exclude
-  // each other: the layers are drawn from scratch.
+  // With a starting image, the layers are cut from that picture; adding to a picture and
+  // splitting into layers exclude each other.
   function updateLayersAvailability() {
-    const blocked = !!reference || adding();
+    const blocked = adding();
     layersToggle.disabled = blocked;
     layersRow.classList.toggle('disabled', blocked);
     if (blocked) setLayersMode(false);
   }
 
   layersToggle.addEventListener('change', () => setLayersMode(layersToggle.checked));
+
+  // The extra line under the switch that says what happens to a starting picture.
+  const layersPicHint = $('aiLayersPicHint');
+  function updateLayersPicHint() {
+    layersPicHint.hidden = !(layersOn && reference);
+  }
 
   // ---------- Add to this picture ----------
   // With this on, a prompt doesn't make a new picture: a picture goes along and the model keeps
@@ -244,7 +250,6 @@
     // layer split, and the style stays the picture's own. (An attached image stays usable: it
     // is the picture to add to.)
     formatEl.classList.toggle('disabled', layersOn || active);
-    refBox.classList.toggle('disabled', layersOn);
     styleEl.disabled = active;
     setKey(promptLabel, active ? 'aiAddPrompt' : 'promptLabel');
     const holder = active ? 'aiAddPlaceholder' : 'aiPromptPlaceholder';
@@ -275,7 +280,9 @@
     refThumb.src = url;
     refChip.classList.remove('hidden');
     refBox.classList.add('has-image');
-    if (aspect) setRatio(aspect > 1.2 ? 'landscape' : aspect < 0.83 ? 'portrait' : 'square');
+    // (Split into layers keeps the landscape frame: the picture is trimmed to it when sent.)
+    if (aspect && !layersOn) setRatio(aspect > 1.2 ? 'landscape' : aspect < 0.83 ? 'portrait' : 'square');
+    updateLayersPicHint();
     applyAddMode();                                  // (this also refreshes the layers switch)
   }
 
@@ -285,6 +292,7 @@
     refChip.classList.add('hidden');
     refBox.classList.remove('has-image');
     refFile.value = '';
+    updateLayersPicHint();
     applyAddMode();                                  // the picture to add to may be another one now
   }
 
@@ -706,6 +714,9 @@
     sctx.putImageData(frameData, 0, 0);
     const sw = maxX - minX + 1;
     const sh = maxY - minY + 1;
+    // A "cut-out" that fills nearly the whole frame, for something planned to be small, is the
+    // model ignoring the transparency rather than a subject: leave it out.
+    if (sw * sh > 0.9 * src.width * src.height && box.w * box.h < 0.5) return null;
     const bx = box.x * CANVAS_W, by = box.y * CANVAS_H, bw = box.w * CANVAS_W, bh = box.h * CANVAS_H;
     const scale = Math.min(bw / sw, bh / sh, 2);
     const dw = sw * scale, dh = sh * scale;
@@ -795,11 +806,27 @@
     saveItem(item);
   }
 
+  // A picture trimmed (from the middle) to the canvas shape, 3:2, unless it already is.
+  async function cropToCanvasShape(url) {
+    const img = await loadImage(url);
+    const target = CANVAS_W / CANVAS_H;
+    const aspect = img.naturalWidth / img.naturalHeight;
+    if (Math.abs(aspect - target) < 0.04) return url;
+    let sw = img.naturalWidth;
+    let sh = img.naturalHeight;
+    if (aspect > target) sw = Math.round(sh * target); else sh = Math.round(sw / target);
+    const canvas = document.createElement('canvas');
+    canvas.width = sw;
+    canvas.height = sh;
+    canvas.getContext('2d').drawImage(img, Math.round((img.naturalWidth - sw) / 2), Math.round((img.naturalHeight - sh) / 2), sw, sh, 0, 0, sw, sh);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  }
+
   // ---------- Generate ----------
   async function generate() {
     if (busy) return;
     const addTo = adding() ? addBase() : null;   // the picture the prompt adds to, when it adds
-    const layered = layersOn && !reference && !addTo;
+    const layered = layersOn && !addTo;          // (from the starting picture, if there is one)
     // An addition keeps the picture's own shape and style.
     const request = { prompt: promptEl.value.trim(), theme: addTo ? '' : styleEl.value, ratio: addTo ? addTo.ratio : ratio, quality };
     if (!request.prompt && (!reference || addTo)) {
@@ -816,13 +843,16 @@
       const user = firebase.auth().currentUser || await authReady;
       const token = await user.getIdToken();
 
+      // Layers fill the studio's 3:2 canvas, so a starting picture of another shape is trimmed to it first.
+      const layerPicture = layered && reference ? await cropToCanvasShape(reference) : undefined;
+
       let response;
       try {
         response = await fetch(layered ? '/api/generate-layers' : '/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify(layered
-            ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang() }
+            ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(), image: layerPicture }
             : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined }),
           signal: controller.signal
         });
