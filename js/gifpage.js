@@ -38,6 +38,9 @@
   const textBtn = $('gpTextBtn'), textBox = $('gpTextBox'), textValue = $('gpTextValue');
   const textColor = $('gpTextColor'), textFont = $('gpTextFont'), textOutline = $('gpTextOutline');
   const postBtn = $('gpPostBtn');
+  const textureEl = $('gpTexture'), textureControls = $('gpTextureControls');
+  const textureAmountEl = $('gpTextureAmount'), textureAmountVal = $('gpTextureAmountVal');
+  const textureScaleEl = $('gpTextureScale'), textureScaleVal = $('gpTextureScaleVal');
 
   const layers = [];           // back to front
   let nextId = 1;
@@ -163,6 +166,8 @@
       visible: true,
       opacity: 100,
       blend: 'normal',
+      texture: null,         // { id, amount, scale }: see js/textures.js
+      view: null,            // with a texture: the picture as drawn (the layer's own pixels stay as they are)
       cfg: { ...STILL },
       pivot,
       base: { dx: 0, dy: 0, scale, rot: 0, flipX: false, flipY: false },
@@ -224,6 +229,8 @@
     copy.base = { ...source.base, dx: source.base.dx + 30, dy: source.base.dy + 30 };
     copy.text = source.text ? { ...source.text } : null;
     copy.ai = source.ai;
+    copy.texture = source.texture ? { ...source.texture } : null;
+    refreshView(copy);
     layers.splice(layers.indexOf(copy), 1);              // right above the original
     layers.splice(layers.indexOf(source) + 1, 0, copy);
     selectedId = copy.id;
@@ -301,6 +308,7 @@
     layer.pivot = core.contentBox(layer.canvas);
     layer.thumb = makeThumb(layer.canvas, layer.pivot.box);
     layer.blobKey = newKey();
+    refreshView(layer);
     layer.name = (layer.text.value.split('\n')[0] || t('gpAddText')).trim().slice(0, 30) || t('gpAddText');
     renderLayers();
     dirty = true;
@@ -377,6 +385,16 @@
     blendEl.value = layer.blend || 'normal';
     flipHBtn.classList.toggle('on', !!layer.base.flipX);
     flipVBtn.classList.toggle('on', !!layer.base.flipY);
+    textureEl.value = layer.texture ? layer.texture.id : 'none';
+    textureControls.hidden = !layer.texture;
+    if (layer.texture) {
+      textureAmountEl.value = layer.texture.amount;
+      textureScaleEl.value = layer.texture.scale;
+      textureAmountVal.textContent = layer.texture.amount + '%';
+      textureScaleVal.textContent = layer.texture.scale + '%';
+      fillRange(textureAmountEl);
+      fillRange(textureScaleEl);
+    }
     textBox.hidden = !layer.text;
     if (layer.text) {
       if (document.activeElement !== textValue) textValue.value = layer.text.value;
@@ -418,6 +436,46 @@
     }
     blendEl.blur();
   });
+  // ---------- Textures ----------
+  function refreshView(layer) {
+    if (!layer.texture) {
+      layer.view = null;
+      return;
+    }
+    if (!layer.view) layer.view = document.createElement('canvas');
+    window.AuraTexture.renderInto(layer.view, layer.canvas, layer.texture);
+  }
+
+  textureEl.addEventListener('change', () => {
+    const layer = selected();
+    if (!layer) return;
+    layer.texture = window.AuraTexture.defaults(textureEl.value);
+    refreshView(layer);
+    syncInspector();
+    dirty = true;
+    textureEl.blur();
+  });
+
+  // Dragging a slider redraws at most once per frame (a big picture takes a moment).
+  let textureQueued = false;
+  function onTextureSlider() {
+    const layer = selected();
+    if (!layer || !layer.texture) return;
+    layer.texture = window.AuraTexture.clean({ ...layer.texture, amount: +textureAmountEl.value, scale: +textureScaleEl.value });
+    textureAmountVal.textContent = layer.texture.amount + '%';
+    textureScaleVal.textContent = layer.texture.scale + '%';
+    fillRange(textureAmountEl);
+    fillRange(textureScaleEl);
+    if (textureQueued) return;
+    textureQueued = true;
+    requestAnimationFrame(() => {
+      textureQueued = false;
+      const current = selected();
+      if (current) { refreshView(current); dirty = true; }
+    });
+  }
+  [textureAmountEl, textureScaleEl].forEach((el) => el.addEventListener('input', onTextureSlider));
+
   [[flipHBtn, 'flipX'], [flipVBtn, 'flipY']].forEach(([button, key]) => button.addEventListener('click', () => {
     const layer = selected();
     if (!layer) return;
@@ -972,7 +1030,7 @@
 
   function signature() {
     return JSON.stringify([seconds, fps, sizeEl.value, layers.findIndex((l) => l.id === selectedId),
-      layers.map((l) => [l.blobKey, l.name, l.visible, l.opacity, l.blend, l.cfg, l.base, l.text, l.ai])]);
+      layers.map((l) => [l.blobKey, l.name, l.visible, l.opacity, l.blend, l.texture, l.cfg, l.base, l.text, l.ai])]);
   }
 
   async function saveProject() {
@@ -1000,7 +1058,7 @@
         size: sizeEl.value,
         selected: layers.findIndex((l) => l.id === selectedId),
         layers: layers.map((l) => ({
-          key: l.blobKey, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend,
+          key: l.blobKey, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, texture: l.texture,
           cfg: l.cfg, base: l.base, text: l.text, ai: l.ai
         }))
       });
@@ -1057,6 +1115,8 @@
       layer.visible = item.visible !== false;
       layer.opacity = clamp(num(item.opacity, 100), 0, 100);
       layer.blend = BLEND_MODES.includes(item.blend) ? item.blend : 'normal';
+      layer.texture = window.AuraTexture.clean(item.texture);
+      refreshView(layer);
       layer.cfg = cleanCfg(item.cfg);
       layer.base = cleanBase(item.base);
       layer.text = cleanText(item.text);

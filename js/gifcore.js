@@ -1,8 +1,9 @@
 // Shared by the studio's GIF panel and the GIF page: the motions, drawing one
 // frame of a stack of layers, picking a layer with the pointer, and exporting.
 //
-// A layer is { canvas, visible, opacity, blend, cfg, pivot, base }:
+// A layer is { canvas, view, visible, opacity, blend, cfg, pivot, base }:
 //   canvas  any size with the picture's 3:2 shape; it fills the 900x600 scene
+//   view    optional: the same picture with a texture on (drawn instead of canvas)
 //   blend   optional blend mode, a canvas globalCompositeOperation name ("normal" = none)
 //   cfg     { motion, speed, strength }, the looping motion
 //   pivot   { x, y, box } from contentBox(): the middle of what it shows
@@ -137,7 +138,7 @@
       ctx.globalCompositeOperation = layer.blend && layer.blend !== 'normal' ? layer.blend : 'source-over';
       for (const M of placed.matrices) {
         ctx.setTransform(k.multiply(M));
-        ctx.drawImage(layer.canvas, 0, 0, W, H);
+        ctx.drawImage(layer.view || layer.canvas, 0, 0, W, H);      // with its texture, if it has one
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

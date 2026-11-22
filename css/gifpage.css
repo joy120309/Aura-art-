@@ -141,6 +141,11 @@
 .gp-blend-row .icon-btn:hover { background: var(--fill-hover); }
 .gp-blend-row .icon-btn.on { background: var(--accent-soft); color: var(--accent); }
 .gp-blend-row .flip-v { transform: rotate(90deg); }
+.gp-texture-row { margin-top: 8px; }
+.gp-texture-row select { width: 100%; height: 32px; font-size: 12.5px; border-radius: 9px; }
+.gp-texture-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.gp-texture-controls > div { min-width: 0; }
+.gp-texture-controls .field-label { margin: 0 0 6px; }
 .gp-textbox { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
 .gp-text-value { min-height: 56px; padding: 9px 12px; font-size: 14px; border-radius: 10px; }
 .gp-text-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }

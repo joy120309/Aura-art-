@@ -93,14 +93,25 @@
       opacity: 100,
       blend: 'normal',
       locked: false,
+      texture: null,   // { id, amount, scale }: see js/textures.js
+      view: null,      // with a texture: the canvas that is shown (the layer's own pixels stay as they are)
       // The white sheet: erasing or clearing it paints white instead of cutting holes.
       paper: !!fillWhite
     };
   }
 
-  // Puts the canvases in the stage in layer order.
+  // Puts the canvases in the stage in layer order (a layer with a texture also has a
+  // "view" canvas next to it: that is the one that shows).
   function syncStageOrder() {
-    layers.forEach(l => stage.insertBefore(l.canvas, overlayCanvas));
+    layers.forEach(l => {
+      stage.insertBefore(l.canvas, overlayCanvas);
+      if (l.view) stage.insertBefore(l.view, overlayCanvas);
+    });
+  }
+
+  function removeLayerNodes(layer) {
+    layer.canvas.remove();
+    if (layer.view) layer.view.remove();
   }
 
   // Adds a layer on top and makes it the active one (not part of the undo history).
@@ -135,7 +146,7 @@
       undo() {
         const i = layers.indexOf(layer);
         if (i >= 0) layers.splice(i, 1);
-        layer.canvas.remove();
+        removeLayerNodes(layer);
         activeLayerId = layers.some(l => l.id === previous) ? previous : layers[layers.length - 1].id;
         afterLayersChanged();
       },
@@ -154,7 +165,7 @@
     if (idx === -1) return;
     const layer = layers[idx];
     layers.splice(idx, 1);
-    layer.canvas.remove();
+    removeLayerNodes(layer);
     // A drawing always has at least one layer.
     let fresh = null;
     if (!layers.length) fresh = createLayer(t('background'), true);
@@ -165,7 +176,7 @@
         if (fresh) {
           const i = layers.indexOf(fresh);
           if (i >= 0) layers.splice(i, 1);
-          fresh.canvas.remove();
+          removeLayerNodes(fresh);
         }
         layers.splice(Math.min(idx, layers.length), 0, layer);
         syncStageOrder();
@@ -175,7 +186,7 @@
       redo() {
         const i = layers.indexOf(layer);
         if (i >= 0) layers.splice(i, 1);
-        layer.canvas.remove();
+        removeLayerNodes(layer);
         if (fresh) {
           layers.push(fresh);
           syncStageOrder();
@@ -219,6 +230,10 @@
     copy.opacity = source.opacity;
     copy.blend = source.blend;
     copy.visible = source.visible;
+    if (source.texture) {
+      copy.texture = { ...source.texture };
+      ensureView(copy);
+    }
     const insert = () => {
       layers.splice(Math.min(idx + 1, layers.length), 0, copy);
       syncStageOrder();
@@ -231,7 +246,7 @@
       undo() {
         const i = layers.indexOf(copy);
         if (i >= 0) layers.splice(i, 1);
-        copy.canvas.remove();
+        removeLayerNodes(copy);
         activeLayerId = source.id;
         afterLayersChanged();
       },
@@ -253,13 +268,14 @@
       if (upper.visible) {
         lower.ctx.globalAlpha = upper.opacity / 100;
         lower.ctx.globalCompositeOperation = blendOp(upper.blend);
-        lower.ctx.drawImage(upper.canvas, 0, 0);
+        refreshView(upper);
+        lower.ctx.drawImage(upper.view || upper.canvas, 0, 0);
         lower.ctx.globalAlpha = 1;
         lower.ctx.globalCompositeOperation = 'source-over';
       }
       const i = layers.indexOf(upper);
       if (i >= 0) layers.splice(i, 1);
-      upper.canvas.remove();
+      removeLayerNodes(upper);
       activeLayerId = lower.id;
       afterLayersChanged();
     };
@@ -313,9 +329,12 @@
 
   function applyLayerStyles() {
     layers.forEach(l => {
-      l.canvas.style.display = l.visible ? 'block' : 'none';
-      l.canvas.style.opacity = String(l.opacity / 100);
-      l.canvas.style.mixBlendMode = l.blend === 'normal' ? '' : l.blend;
+      // With a texture the view is what shows; the layer's own canvas stays out of sight.
+      const shown = l.view || l.canvas;
+      l.canvas.style.display = !l.view && l.visible ? 'block' : 'none';
+      if (l.view) l.view.style.display = l.visible ? 'block' : 'none';
+      shown.style.opacity = String(l.opacity / 100);
+      shown.style.mixBlendMode = l.blend === 'normal' ? '' : l.blend;
     });
   }
 
@@ -327,6 +346,7 @@
 
   function renderLayersList() {
     applyLayerStyles();
+    refreshViews();
     layersList.innerHTML = '';
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i];
@@ -359,7 +379,7 @@
       if (!layer || !thumb) return;
       const tctx = thumb.getContext('2d');
       tctx.clearRect(0, 0, thumb.width, thumb.height);
-      tctx.drawImage(layer.canvas, 0, 0, thumb.width, thumb.height);
+      tctx.drawImage(layer.view || layer.canvas, 0, 0, thumb.width, thumb.height);
     });
   }
 
@@ -379,6 +399,16 @@
     layerUpBtn.disabled = idx >= layers.length - 1;
     layerDownBtn.disabled = idx <= 0;
     layerMergeBtn.disabled = idx <= 0;
+    layerTexture.value = layer.texture ? layer.texture.id : 'none';
+    layerTextureControls.hidden = !layer.texture;
+    if (layer.texture) {
+      layerTextureAmount.value = layer.texture.amount;
+      layerTextureScale.value = layer.texture.scale;
+      layerTextureAmountVal.textContent = layer.texture.amount + '%';
+      layerTextureScaleVal.textContent = layer.texture.scale + '%';
+      syncRange(layerTextureAmount);
+      syncRange(layerTextureScale);
+    }
   }
 
   // Sliders show their filled portion via a --fill custom property (WebKit has
@@ -551,6 +581,101 @@
   document.getElementById('layerFlipVBtn').addEventListener('click', () => flipLayer(getActiveLayer(), false));
   document.getElementById('layerDelBtn').addEventListener('click', () => { const l = getActiveLayer(); if (l) deleteLayer(l.id); });
 
+  // ---- Textures ----
+  // A texture is a setting of the layer, like its blend mode: the layer's own pixels stay
+  // exactly as drawn, and a "view" canvas next to the layer shows them with the texture on
+  // (see js/textures.js). Change or remove it any time.
+  const layerTexture = document.getElementById('layerTexture');
+  const layerTextureControls = document.getElementById('layerTextureControls');
+  const layerTextureAmount = document.getElementById('layerTextureAmount');
+  const layerTextureAmountVal = document.getElementById('layerTextureAmountVal');
+  const layerTextureScale = document.getElementById('layerTextureScale');
+  const layerTextureScaleVal = document.getElementById('layerTextureScaleVal');
+
+  function ensureView(layer) {
+    if (layer.view) return;
+    layer.view = document.createElement('canvas');
+    layer.view.width = WIDTH;
+    layer.view.height = HEIGHT;
+    layer.view.style.pointerEvents = 'none';
+    if (layers.includes(layer)) syncStageOrder();
+  }
+
+  function dropView(layer) {
+    if (layer.view) layer.view.remove();
+    layer.view = null;
+  }
+
+  function refreshView(layer) {
+    if (layer.view) window.AuraTexture.renderInto(layer.view, layer.canvas, layer.texture);
+  }
+
+  function refreshViews() {
+    layers.forEach(refreshView);
+  }
+
+  // While a layer changes live (erasing, dragging) its view follows on the next frame.
+  function requestViewRefresh(layer) {
+    if (!layer || !layer.view || layer.viewQueued) return;
+    layer.viewQueued = true;
+    requestAnimationFrame(() => {
+      layer.viewQueued = false;
+      refreshView(layer);
+    });
+  }
+
+  function setTexture(layer, next) {
+    const from = layer.texture ? { ...layer.texture } : null;
+    const to = window.AuraTexture.clean(next);
+    if (JSON.stringify(from) === JSON.stringify(to)) return;
+    const apply = (spec) => {
+      layer.texture = spec ? { ...spec } : null;
+      if (layer.texture) ensureView(layer); else dropView(layer);
+      renderLayersList();
+      scheduleAutoSave();
+    };
+    apply(to);
+    pushCommand({ undo: () => apply(from), redo: () => apply(to) });
+  }
+
+  layerTexture.addEventListener('change', () => {
+    const layer = getActiveLayer();
+    if (layer) setTexture(layer, window.AuraTexture.defaults(layerTexture.value));
+    layerTexture.blur();       // so the tool shortcuts keep working
+  });
+
+  // The sliders show the change while you drag; letting go is one undo step.
+  let textureGesture = null;     // { layer, from }
+  function onTextureSlider() {
+    const layer = getActiveLayer();
+    if (!layer || !layer.texture) return;
+    if (!textureGesture || textureGesture.layer !== layer) textureGesture = { layer, from: { ...layer.texture } };
+    layer.texture = window.AuraTexture.clean({ ...layer.texture, amount: +layerTextureAmount.value, scale: +layerTextureScale.value });
+    layerTextureAmountVal.textContent = layer.texture.amount + '%';
+    layerTextureScaleVal.textContent = layer.texture.scale + '%';
+    refreshView(layer);
+  }
+  function onTextureSliderDone() {
+    const gesture = textureGesture;
+    textureGesture = null;
+    if (!gesture || !gesture.layer.texture) return;
+    const { layer, from } = gesture;
+    const to = { ...layer.texture };
+    if (JSON.stringify(from) === JSON.stringify(to)) return;
+    const apply = (spec) => {
+      layer.texture = { ...spec };
+      ensureView(layer);
+      renderLayersList();
+      scheduleAutoSave();
+    };
+    pushCommand({ undo: () => apply(from), redo: () => apply(to) });
+    scheduleAutoSave();
+  }
+  [layerTextureAmount, layerTextureScale].forEach((el) => {
+    el.addEventListener('input', onTextureSlider);
+    el.addEventListener('change', onTextureSliderDone);
+  });
+
   document.getElementById('addLayerBtn').addEventListener('click', () => {
     addLayerRecorded();
     scheduleAutoSave();
@@ -703,6 +828,7 @@
   });
 
   function getFlattenedCanvas() {
+    refreshViews();
     const temp = document.createElement('canvas');
     temp.width = WIDTH;
     temp.height = HEIGHT;
@@ -713,7 +839,7 @@
       if (!l.visible) return;
       tctx.globalAlpha = l.opacity / 100;
       tctx.globalCompositeOperation = blendOp(l.blend);
-      tctx.drawImage(l.canvas, 0, 0);
+      tctx.drawImage(l.view || l.canvas, 0, 0);
     });
     tctx.globalAlpha = 1;
     tctx.globalCompositeOperation = 'source-over';
@@ -821,7 +947,10 @@
   }
 
   function layerMeta(layer) {
-    return { name: layer.name, visible: layer.visible, opacity: layer.opacity, blend: layer.blend, locked: layer.locked, paper: layer.paper };
+    return {
+      name: layer.name, visible: layer.visible, opacity: layer.opacity, blend: layer.blend, locked: layer.locked, paper: layer.paper,
+      texture: layer.texture ? { ...layer.texture } : null
+    };
   }
 
   function activeIndex() {
@@ -1003,6 +1132,7 @@
 
   // Called after every change: refreshes the thumbnails and schedules the two saves.
   function scheduleAutoSave() {
+    refreshViews();
     refreshThumbs();
     dirty = true;
     cloudDirty = true;
@@ -1026,7 +1156,7 @@
   // ---- restoring ----
   // Replaces the layers with `entries`: [{ name, visible, opacity, blend, locked, paper, paint(layer) }].
   async function restoreLayers(entries, active) {
-    layers.forEach(l => l.canvas.remove());
+    layers.forEach(removeLayerNodes);
     layers = [];
     for (const [i, entry] of entries.entries()) {
       const layer = createLayer(String(entry.name || '').slice(0, 40) || undefined);
@@ -1035,7 +1165,9 @@
       layer.blend = blendOf(entry.blend);
       layer.locked = !!entry.locked;
       layer.paper = typeof entry.paper === 'boolean' ? entry.paper : i === 0;
+      layer.texture = window.AuraTexture.clean(entry.texture);
       await entry.paint(layer);
+      if (layer.texture) ensureView(layer);
     }
     if (!layers.length) createLayer(t('background'), true);
     activeLayerId = layers[clamp(Number(active) || 0, 0, layers.length - 1)].id;
@@ -1665,6 +1797,7 @@
       layer.ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
     draw(layer.ctx);
+    requestViewRefresh(layer);
   }
 
   // The box around what a layer shows (transparent margins don't count); null if it is empty.
@@ -1967,7 +2100,7 @@
     canvas.style.opacity = String((layer.opacity / 100) * (opacity / 100));
     canvas.style.mixBlendMode = layer.blend === 'normal' ? '' : layer.blend;
     if (!layer.visible) canvas.style.display = 'none';
-    stage.insertBefore(canvas, layer.canvas.nextSibling);
+    stage.insertBefore(canvas, (layer.view || layer.canvas).nextSibling);
     const sctx = canvas.getContext('2d');
     sctx.lineCap = 'round';
     sctx.lineJoin = 'round';
@@ -2064,6 +2197,7 @@
       beginStroke(layer, pos, e);
     } else if (currentTool === 'eraser') {
       drawDot(layer.ctx, pos.x, pos.y, true);
+      requestViewRefresh(layer);
     } else if (currentTool === 'fill') {
       floodFill(layer.ctx, Math.floor(pos.x), Math.floor(pos.y));
       isDrawing = false;
@@ -2097,6 +2231,7 @@
     } else if (currentTool === 'eraser') {
       drawLineSeg(layer.ctx, lastX, lastY, pos.x, pos.y, true);
       lastX = pos.x; lastY = pos.y;
+      requestViewRefresh(layer);
     } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'ellipse') {
       clearOverlay();
       drawShape(overlayCtx, currentTool, startX, startY, pos.x, pos.y);

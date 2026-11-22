@@ -872,6 +872,9 @@ button.primary.ai-btn:hover { background: var(--gradient-brand); filter: brightn
 }
 .layer-props.disabled { opacity: .5; pointer-events: none; }
 .layer-props .field-label { margin: 0 0 6px; }
+.layer-props [hidden] { display: none !important; }
+.lp-texture { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lp-texture > div { min-width: 0; }
 .layer-props select { height: 32px; }
 .lp-actions {
   display: grid;

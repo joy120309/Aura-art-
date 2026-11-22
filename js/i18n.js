@@ -82,7 +82,10 @@
     'gpFontClean', 'gpFontSerif', 'gpFontHand', 'gpFontMono', 'gpDuplicateTitle',
     'gpPost', 'gpPostTooBig', 'gpRestored',
     'aiAllowanceHour', 'aiAllowanceDay', 'aiErrRateHours', 'aiErrCapacity',
-    'aiDeletePicture', 'aiDeleteTitle', 'aiDeleteConfirm'
+    'aiDeletePicture', 'aiDeleteTitle', 'aiDeleteConfirm',
+    'textureLabel', 'textureAmount', 'textureScale', 'texture_none', 'texture_paper',
+    'texture_canvas', 'texture_grain', 'texture_chalk', 'texture_watercolor', 'texture_stipple',
+    'texture_halftone', 'texture_kraft'
   ];
 
   const DICT = {
@@ -262,7 +265,11 @@
       aiErrCapacity: "Aura has used up today's image budget. Please try again later.",
       aiDeletePicture: 'Remove',
       aiDeleteTitle: 'Remove this picture from your saved pictures',
-      aiDeleteConfirm: "Remove this picture from your saved pictures? It can't be brought back."
+      aiDeleteConfirm: "Remove this picture from your saved pictures? It can't be brought back.",
+      textureLabel: 'Texture', textureAmount: 'Strength', textureScale: 'Size',
+      texture_none: 'None', texture_paper: 'Paper', texture_canvas: 'Canvas',
+      texture_grain: 'Film grain', texture_chalk: 'Chalk', texture_watercolor: 'Watercolor',
+      texture_stipple: 'Stipple', texture_halftone: 'Halftone', texture_kraft: 'Cardboard'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -426,7 +433,11 @@
       aiErrCapacity: '오늘 만들 수 있는 이미지 한도를 모두 썼어요. 나중에 다시 시도해 주세요.',
       aiDeletePicture: '삭제',
       aiDeleteTitle: '저장된 그림에서 이 그림 삭제',
-      aiDeleteConfirm: '저장된 그림에서 이 그림을 삭제할까요? 되돌릴 수 없어요.'
+      aiDeleteConfirm: '저장된 그림에서 이 그림을 삭제할까요? 되돌릴 수 없어요.',
+      textureLabel: '텍스처', textureAmount: '강도', textureScale: '크기',
+      texture_none: '없음', texture_paper: '종이', texture_canvas: '캔버스 천',
+      texture_grain: '필름 그레인', texture_chalk: '분필', texture_watercolor: '수채화',
+      texture_stipple: '점묘', texture_halftone: '하프톤', texture_kraft: '크라프트 종이'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -589,7 +600,11 @@
       aiErrCapacity: '本日の画像生成の上限に達しました。しばらくしてからもう一度お試しください。',
       aiDeletePicture: '削除',
       aiDeleteTitle: '保存した作品からこの絵を削除',
-      aiDeleteConfirm: '保存した作品からこの絵を削除しますか？元に戻せません。'
+      aiDeleteConfirm: '保存した作品からこの絵を削除しますか？元に戻せません。',
+      textureLabel: 'テクスチャ', textureAmount: '強さ', textureScale: 'サイズ',
+      texture_none: 'なし', texture_paper: '紙', texture_canvas: 'キャンバス',
+      texture_grain: 'フィルムグレイン', texture_chalk: 'チョーク', texture_watercolor: '水彩',
+      texture_stipple: '点描', texture_halftone: 'ハーフトーン', texture_kraft: 'クラフト紙'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -751,7 +766,11 @@
       aiErrCapacity: '今天的图片额度已用完，请稍后再试。',
       aiDeletePicture: '删除',
       aiDeleteTitle: '从已保存的作品中删除这张图',
-      aiDeleteConfirm: '要从已保存的作品中删除这张图吗？删除后无法恢复。'
+      aiDeleteConfirm: '要从已保存的作品中删除这张图吗？删除后无法恢复。',
+      textureLabel: '纹理', textureAmount: '强度', textureScale: '大小',
+      texture_none: '无', texture_paper: '纸张', texture_canvas: '画布',
+      texture_grain: '胶片颗粒', texture_chalk: '粉笔', texture_watercolor: '水彩',
+      texture_stipple: '点彩', texture_halftone: '半色调', texture_kraft: '牛皮纸'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -918,7 +937,11 @@
       aiErrCapacity: 'Aura ha agotado el presupuesto de imágenes de hoy. Inténtalo más tarde.',
       aiDeletePicture: 'Quitar',
       aiDeleteTitle: 'Quitar esta imagen de tus imágenes guardadas',
-      aiDeleteConfirm: '¿Quitar esta imagen de tus imágenes guardadas? No se puede recuperar.'
+      aiDeleteConfirm: '¿Quitar esta imagen de tus imágenes guardadas? No se puede recuperar.',
+      textureLabel: 'Textura', textureAmount: 'Intensidad', textureScale: 'Tamaño',
+      texture_none: 'Ninguna', texture_paper: 'Papel', texture_canvas: 'Lienzo',
+      texture_grain: 'Grano de película', texture_chalk: 'Tiza', texture_watercolor: 'Acuarela',
+      texture_stipple: 'Punteado', texture_halftone: 'Semitono', texture_kraft: 'Cartón kraft'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1086,7 +1109,11 @@
       aiErrCapacity: 'Aura a épuisé le budget d’images du jour. Réessayez plus tard.',
       aiDeletePicture: 'Retirer',
       aiDeleteTitle: 'Retirer cette image de vos images enregistrées',
-      aiDeleteConfirm: 'Retirer cette image de vos images enregistrées ? Elle ne pourra pas être récupérée.'
+      aiDeleteConfirm: 'Retirer cette image de vos images enregistrées ? Elle ne pourra pas être récupérée.',
+      textureLabel: 'Texture', textureAmount: 'Intensité', textureScale: 'Taille',
+      texture_none: 'Aucune', texture_paper: 'Papier', texture_canvas: 'Toile',
+      texture_grain: 'Grain argentique', texture_chalk: 'Craie', texture_watercolor: 'Aquarelle',
+      texture_stipple: 'Pointillé', texture_halftone: 'Trame', texture_kraft: 'Carton kraft'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1254,7 +1281,11 @@
       aiErrCapacity: 'Aura hat das heutige Bilderkontingent aufgebraucht. Bitte versuche es später erneut.',
       aiDeletePicture: 'Entfernen',
       aiDeleteTitle: 'Dieses Bild aus deinen gespeicherten Bildern entfernen',
-      aiDeleteConfirm: 'Dieses Bild aus deinen gespeicherten Bildern entfernen? Es lässt sich nicht wiederherstellen.'
+      aiDeleteConfirm: 'Dieses Bild aus deinen gespeicherten Bildern entfernen? Es lässt sich nicht wiederherstellen.',
+      textureLabel: 'Textur', textureAmount: 'Stärke', textureScale: 'Größe',
+      texture_none: 'Keine', texture_paper: 'Papier', texture_canvas: 'Leinwand',
+      texture_grain: 'Filmkorn', texture_chalk: 'Kreide', texture_watercolor: 'Aquarell',
+      texture_stipple: 'Punktiert', texture_halftone: 'Raster', texture_kraft: 'Kraftpapier'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1420,7 +1451,11 @@
       aiErrCapacity: 'Aura ha esaurito il budget di immagini di oggi. Riprova più tardi.',
       aiDeletePicture: 'Rimuovi',
       aiDeleteTitle: 'Rimuovi questa immagine dalle immagini salvate',
-      aiDeleteConfirm: 'Rimuovere questa immagine dalle immagini salvate? Non si può recuperare.'
+      aiDeleteConfirm: 'Rimuovere questa immagine dalle immagini salvate? Non si può recuperare.',
+      textureLabel: 'Texture', textureAmount: 'Intensità', textureScale: 'Dimensione',
+      texture_none: 'Nessuna', texture_paper: 'Carta', texture_canvas: 'Tela',
+      texture_grain: 'Grana pellicola', texture_chalk: 'Gesso', texture_watercolor: 'Acquerello',
+      texture_stipple: 'Puntinato', texture_halftone: 'Mezzetinte', texture_kraft: 'Cartone kraft'
     }
   };
 

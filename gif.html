@@ -144,6 +144,29 @@
               <button id="gpFlipH" class="icon-btn" type="button" data-i18n-title="layerFlipHTitle" title="Flip horizontally"><span class="material-symbols-outlined">flip</span></button>
               <button id="gpFlipV" class="icon-btn" type="button" data-i18n-title="layerFlipVTitle" title="Flip vertically"><span class="material-symbols-outlined flip-v">flip</span></button>
             </div>
+            <div class="gp-texture-row">
+              <select id="gpTexture" data-i18n-title="textureLabel" title="Texture">
+                <option value="none" data-i18n="texture_none">None</option>
+                <option value="paper" data-i18n="texture_paper">Paper</option>
+                <option value="canvas" data-i18n="texture_canvas">Canvas</option>
+                <option value="grain" data-i18n="texture_grain">Film grain</option>
+                <option value="chalk" data-i18n="texture_chalk">Chalk</option>
+                <option value="watercolor" data-i18n="texture_watercolor">Watercolor</option>
+                <option value="stipple" data-i18n="texture_stipple">Stipple</option>
+                <option value="halftone" data-i18n="texture_halftone">Halftone</option>
+                <option value="kraft" data-i18n="texture_kraft">Cardboard</option>
+              </select>
+            </div>
+            <div class="gp-texture-controls" id="gpTextureControls" hidden>
+              <div>
+                <label class="field-label" for="gpTextureAmount"><span data-i18n="textureAmount">Strength</span><span class="field-value" id="gpTextureAmountVal">70%</span></label>
+                <input type="range" id="gpTextureAmount" min="5" max="100" value="70">
+              </div>
+              <div>
+                <label class="field-label" for="gpTextureScale"><span data-i18n="textureScale">Size</span><span class="field-value" id="gpTextureScaleVal">100%</span></label>
+                <input type="range" id="gpTextureScale" min="25" max="300" value="100">
+              </div>
+            </div>
             <label class="field-label" for="gpMotion" data-i18n="gifLayersHeading">Motion for each layer</label>
             <div class="gp-motion-row">
               <select id="gpMotion"></select>
@@ -203,6 +226,7 @@
 <script src="js/handoff.js"></script>
 <script src="js/gifenc.js"></script>
 <script src="js/gifcore.js"></script>
+<script src="js/textures.js"></script>
 <script src="js/gifpage.js"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@
   // The layers as the shared engine wants them.
   function describe() {
     return visibleLayers().map((layer) => ({
-      canvas: layer.canvas,
+      canvas: layer.view || layer.canvas,       // with its texture, if it has one
       visible: true,
       opacity: layer.opacity,
       blend: layer.blend,
