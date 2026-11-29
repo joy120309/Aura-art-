@@ -93,7 +93,8 @@
     'aiSplitTitle',
     'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse',
     'aiMove', 'aiMoveTitle', 'aiMoveReset', 'aiMoveResetTitle', 'aiMoveHint', 'aiNoLayers',
-    'aiAddStage1', 'aiAddStage2', 'aiAddedLayer', 'aiLayerRemove'
+    'aiAddStage1', 'aiAddStage2', 'aiAddedLayer', 'aiLayerRemove',
+    'aiTextureHint', 'aiLayerVisibility'
   ];
 
   const DICT = {
@@ -307,7 +308,9 @@
       aiAddStage1: 'Looking at your picture…',
       aiAddStage2: 'Drawing the new layer…',
       aiAddedLayer: 'Added “{name}” as a new layer. Drag it where you want it.',
-      aiLayerRemove: 'Remove this layer'
+      aiLayerRemove: 'Remove this layer',
+      aiTextureHint: 'Pick a layer to give it a texture.',
+      aiLayerVisibility: 'Show or hide this layer'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -505,7 +508,9 @@
       aiAddStage1: '그림을 살펴보는 중…',
       aiAddStage2: '새 레이어를 그리는 중…',
       aiAddedLayer: '“{name}”을(를) 새 레이어로 더했어요. 원하는 곳으로 끌어서 옮겨 보세요.',
-      aiLayerRemove: '이 레이어 지우기'
+      aiLayerRemove: '이 레이어 지우기',
+      aiTextureHint: '레이어를 골라서 텍스처를 입혀 보세요.',
+      aiLayerVisibility: '이 레이어 보이기/숨기기'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -702,7 +707,9 @@
       aiAddStage1: '絵を見ています…',
       aiAddStage2: '新しいレイヤーを描いています…',
       aiAddedLayer: '「{name}」を新しいレイヤーとして追加しました。好きな場所へドラッグしてください。',
-      aiLayerRemove: 'このレイヤーを削除'
+      aiLayerRemove: 'このレイヤーを削除',
+      aiTextureHint: 'レイヤーを選んでテクスチャを付けましょう。',
+      aiLayerVisibility: 'このレイヤーを表示/非表示'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -898,7 +905,9 @@
       aiAddStage1: '正在查看你的图片…',
       aiAddStage2: '正在绘制新图层…',
       aiAddedLayer: '已把“{name}”添加为新图层。把它拖到你想要的位置吧。',
-      aiLayerRemove: '删除此图层'
+      aiLayerRemove: '删除此图层',
+      aiTextureHint: '选择一个图层，为它添加纹理。',
+      aiLayerVisibility: '显示或隐藏此图层'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -1099,7 +1108,9 @@
       aiAddStage1: 'Mirando tu imagen…',
       aiAddStage2: 'Dibujando la nueva capa…',
       aiAddedLayer: 'Añadido «{name}» como capa nueva. Arrástralo adonde quieras.',
-      aiLayerRemove: 'Quitar esta capa'
+      aiLayerRemove: 'Quitar esta capa',
+      aiTextureHint: 'Elige una capa para darle una textura.',
+      aiLayerVisibility: 'Mostrar u ocultar esta capa'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1301,7 +1312,9 @@
       aiAddStage1: "J'examine votre image…",
       aiAddStage2: 'Je dessine le nouveau calque…',
       aiAddedLayer: '« {name} » ajouté comme nouveau calque. Faites-le glisser où vous voulez.',
-      aiLayerRemove: 'Supprimer ce calque'
+      aiLayerRemove: 'Supprimer ce calque',
+      aiTextureHint: 'Choisissez un calque pour lui donner une texture.',
+      aiLayerVisibility: 'Afficher ou masquer ce calque'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1503,7 +1516,9 @@
       aiAddStage1: 'Ich sehe mir dein Bild an…',
       aiAddStage2: 'Ich zeichne die neue Ebene…',
       aiAddedLayer: '„{name}“ als neue Ebene hinzugefügt. Zieh sie, wohin du möchtest.',
-      aiLayerRemove: 'Diese Ebene entfernen'
+      aiLayerRemove: 'Diese Ebene entfernen',
+      aiTextureHint: 'Wähle eine Ebene, um ihr eine Textur zu geben.',
+      aiLayerVisibility: 'Diese Ebene ein- oder ausblenden'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1703,7 +1718,9 @@
       aiAddStage1: 'Guardo la tua immagine…',
       aiAddStage2: 'Disegno il nuovo livello…',
       aiAddedLayer: '«{name}» aggiunto come nuovo livello. Trascinalo dove vuoi.',
-      aiLayerRemove: 'Rimuovi questo livello'
+      aiLayerRemove: 'Rimuovi questo livello',
+      aiTextureHint: 'Scegli un livello per dargli una texture.',
+      aiLayerVisibility: 'Mostra o nascondi questo livello'
     }
   };
 

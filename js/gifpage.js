@@ -1150,6 +1150,11 @@
       const layer = addLayer(String(item.name || '').slice(0, 30) || `${t('layer')} ${nextId}`, canvasFromImage(img));
       layer.visible = item.visible !== false;
       layer.opacity = clamp(Number(item.opacity) || 100, 0, 100);
+      // A texture chosen in AI Draw goes along as a setting (changeable here).
+      if (item.texture && window.AuraTexture) {
+        layer.texture = window.AuraTexture.clean(item.texture);
+        if (layer.texture) refreshView(layer);
+      }
       layer.ai = true;
       selectedId = layer.id;
     }

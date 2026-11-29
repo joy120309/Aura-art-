@@ -502,6 +502,7 @@
   function show(item, animate = true) {
     current = item;
     leaveMoveMode();          // a picture is never opened mid-move
+    selectedLayer = null;     // and no layer is picked yet
     image.src = item.url;
     image.alt = item.prompt || '';
     frame.dataset.ratio = item.ratio;
@@ -604,7 +605,7 @@
           url,
           original: original || null,
           layers: layers
-            ? layers.map((l) => ({ name: l.name, url: l.url, thumb: l.thumb, visible: l.visible, dx: l.dx || 0, dy: l.dy || 0, fixed: !!l.fixed }))
+            ? layers.map((l) => ({ name: l.name, url: l.url, thumb: l.thumb, visible: l.visible, dx: l.dx || 0, dy: l.dy || 0, fixed: !!l.fixed, texture: l.texture ? { ...l.texture } : null }))
             : null
         });
       }
@@ -653,7 +654,8 @@
         ? record.layers.filter((l) => l && isDataImage(l.url) && isDataImage(l.thumb))
           .map((l) => ({
             name: String(l.name || '').slice(0, 40), url: l.url, thumb: l.thumb, visible: l.visible !== false, img: null,
-            dx: Number.isFinite(l.dx) ? l.dx : 0, dy: Number.isFinite(l.dy) ? l.dy : 0, fixed: !!l.fixed
+            dx: Number.isFinite(l.dx) ? l.dx : 0, dy: Number.isFinite(l.dy) ? l.dy : 0, fixed: !!l.fixed,
+            texture: window.AuraTexture ? window.AuraTexture.clean(l.texture) : null, view: null
           }))
         : undefined;
       return true;
@@ -773,7 +775,7 @@
     const s = Math.min(thumb.width / rect.w, thumb.height / rect.h);
     tctx.drawImage(canvas, rect.x, rect.y, rect.w, rect.h,
       (thumb.width - rect.w * s) / 2, (thumb.height - rect.h * s) / 2, rect.w * s, rect.h * s);
-    return { name, url: canvas.toDataURL(type, 0.95), thumb: thumb.toDataURL('image/png'), visible: true, img: null, dx: 0, dy: 0, fixed };
+    return { name, url: canvas.toDataURL(type, 0.95), thumb: thumb.toDataURL('image/png'), visible: true, img: null, dx: 0, dy: 0, fixed, texture: null, view: null };
   }
 
   // Trims a cut-out to what is actually drawn and fits it into the box the plan gave it, on a canvas
@@ -818,19 +820,46 @@
     return { canvas: out, rect: { x: Math.floor(dx), y: Math.floor(dy), w: Math.ceil(dw), h: Math.ceil(dh) } };
   }
 
-  // Draws the layers (hidden ones left out, moved ones where they were moved to) onto `ctx`.
+  // Draws the layers (hidden ones left out, moved ones where they were moved to, textured ones
+  // with their texture on) onto `ctx`.
   function paintLayers(ctx, item) {
     item.layers.forEach((layer) => {
-      if (layer.visible && layer.img) ctx.drawImage(layer.img, Math.round(layer.dx || 0), Math.round(layer.dy || 0));
+      const source = layer.texture && layer.view ? layer.view : layer.img;
+      if (layer.visible && source) ctx.drawImage(source, Math.round(layer.dx || 0), Math.round(layer.dy || 0));
     });
   }
 
-  const untouched = (item) => item.layers.every((l) => l.visible && !l.dx && !l.dy);
+  const untouched = (item) => item.layers.every((l) => l.visible && !l.dx && !l.dy && !l.texture);
+
+  // A layer's own pixels as a canvas (the textures are drawn from a canvas). They are never changed:
+  // a texture is shown through `layer.view`, a copy.
+  function layerCanvas(layer) {
+    if (!layer.canvas) {
+      layer.canvas = newCanvas(layer.img.naturalWidth, layer.img.naturalHeight);
+      layer.canvas.getContext('2d', { willReadFrequently: true }).drawImage(layer.img, 0, 0);
+    }
+    return layer.canvas;
+  }
+
+  function refreshLayerView(layer) {
+    if (!layer.texture || !window.AuraTexture) {
+      layer.view = null;
+      return;
+    }
+    if (!layer.view) layer.view = document.createElement('canvas');
+    window.AuraTexture.renderInto(layer.view, layerCanvas(layer), layer.texture);
+  }
+
+  // Makes sure every textured layer has the textured copy it is drawn from.
+  function ensureViews(item) {
+    item.layers.forEach((layer) => { if (layer.texture && layer.img && !layer.view) refreshLayerView(layer); });
+  }
 
   // The picture the layers make. While nothing is hidden or moved that is the picture the layers were
   // cut from, exactly as it was drawn (the best it will ever look); otherwise the layers are stacked.
   async function flattenItem(item) {
     await loadLayerImages(item);
+    ensureViews(item);
     if (item.original && untouched(item)) {
       item.url = item.original;
       return;
@@ -882,10 +911,11 @@
     layers.forEach((layer, index) => {
       const wrap = document.createElement('div');
       wrap.className = 'ai-layer-wrap';
+      // The chip picks the layer (its texture is changed below); the eye shows or hides it.
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'ai-layer-chip' + (layer.visible ? '' : ' off');
-      chip.setAttribute('aria-pressed', String(layer.visible));
+      chip.className = 'ai-layer-chip' + (layer.visible ? '' : ' off') + (layer === selectedLayer ? ' selected' : '');
+      chip.setAttribute('aria-pressed', String(layer === selectedLayer));
       const thumb = document.createElement('span');
       thumb.className = 'thumb';
       const img = document.createElement('img');
@@ -894,12 +924,18 @@
       thumb.appendChild(img);
       const label = document.createElement('span');
       label.textContent = layer.name;
-      const eye = document.createElement('span');
-      eye.className = 'material-symbols-outlined';
-      eye.textContent = layer.visible ? 'visibility' : 'visibility_off';
-      chip.append(thumb, label, eye);
-      chip.addEventListener('click', () => toggleLayer(item, layer));
+      chip.append(thumb, label);
+      chip.addEventListener('click', () => selectLayer(layer === selectedLayer ? null : layer));
       wrap.appendChild(chip);
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.className = 'ai-layer-eye';
+      eye.title = t('aiLayerVisibility');
+      eye.setAttribute('aria-label', t('aiLayerVisibility'));
+      eye.setAttribute('aria-pressed', String(layer.visible));
+      eye.innerHTML = `<span class="material-symbols-outlined">${layer.visible ? 'visibility' : 'visibility_off'}</span>`;
+      eye.addEventListener('click', () => toggleLayer(item, layer));
+      wrap.appendChild(eye);
       // Every layer but the background can be taken off again (a layer added by mistake, say).
       if (index > 0 && !layer.fixed) {
         const x = document.createElement('button');
@@ -914,11 +950,100 @@
       layerChips.appendChild(wrap);
     });
     updateMoveButtons();
+    renderLayerProps();
   }
+
+  // ---------- A texture for each layer ----------
+  // Pick a layer (its chip, or the element itself while moving) and choose a texture for it: paper,
+  // canvas, grain, chalk... The layer's own pixels are never changed; the texture is a setting
+  // (js/textures.js) that is drawn over a copy, kept with the picture, and goes along to the studio.
+  const layerProps = $('aiLayerProps');
+  const textureFor = $('aiTextureFor');
+  const textureHint = $('aiTextureHint');
+  const textureSel = $('aiTexture');
+  const textureControls = $('aiTextureControls');
+  const textureAmount = $('aiTextureAmount');
+  const textureAmountVal = $('aiTextureAmountVal');
+  const textureScale = $('aiTextureScale');
+  const textureScaleVal = $('aiTextureScaleVal');
+  let selectedLayer = null;
+
+  function renderLayerProps() {
+    const item = current;
+    if (selectedLayer && !(item && item.layers && item.layers.includes(selectedLayer))) selectedLayer = null;
+    const layer = window.AuraTexture ? selectedLayer : null;
+    layerProps.hidden = !layer;
+    textureHint.hidden = !!layer || !window.AuraTexture || !(item && item.layers && item.layers.length);
+    if (!layer) return;
+    textureFor.textContent = layer.name;
+    textureSel.value = layer.texture ? layer.texture.id : 'none';
+    textureControls.hidden = !layer.texture;
+    if (layer.texture) {
+      textureAmount.value = layer.texture.amount;
+      textureScale.value = layer.texture.scale;
+      textureAmountVal.textContent = layer.texture.amount + '%';
+      textureScaleVal.textContent = layer.texture.scale + '%';
+    }
+  }
+
+  function selectLayer(layer) {
+    selectedLayer = layer;
+    if (current && current.layers) {
+      layerChips.querySelectorAll('.ai-layer-chip').forEach((chip, i) => {
+        const on = current.layers[i] === layer;
+        chip.classList.toggle('selected', on);
+        chip.setAttribute('aria-pressed', String(on));
+      });
+    }
+    renderLayerProps();
+  }
+
+  // While a slider is dragged the picture follows (at most ten times a second); letting go keeps it.
+  let texturePreview = null;
+  function previewTexture() {
+    if (texturePreview) return;
+    texturePreview = setTimeout(async () => {
+      texturePreview = null;
+      const item = current;
+      if (!item || !item.layers) return;
+      await flattenItem(item);
+      if (current === item) { image.src = item.url; redrawLive(); }
+    }, 100);
+  }
+
+  textureSel.addEventListener('change', async () => {
+    const layer = selectedLayer;
+    textureSel.blur();
+    if (!layer || !window.AuraTexture) return;
+    layer.texture = window.AuraTexture.defaults(textureSel.value);       // null for "None"
+    refreshLayerView(layer);
+    renderLayerProps();
+    await commitMove();                                                    // flatten, thumbnail, save
+    redrawLive();
+  });
+
+  function onTextureSlider() {
+    const layer = selectedLayer;
+    if (!layer || !layer.texture) return;
+    layer.texture = window.AuraTexture.clean({ ...layer.texture, amount: +textureAmount.value, scale: +textureScale.value });
+    textureAmountVal.textContent = layer.texture.amount + '%';
+    textureScaleVal.textContent = layer.texture.scale + '%';
+    refreshLayerView(layer);
+    previewTexture();
+  }
+  [textureAmount, textureScale].forEach((el) => {
+    el.addEventListener('input', onTextureSlider);
+    el.addEventListener('change', async () => {
+      if (!selectedLayer) return;
+      await commitMove();
+      redrawLive();
+    });
+  });
 
   async function removeLayer(item, layer) {
     const index = item.layers.indexOf(layer);
     if (index < 1 || layer.fixed) return;          // never the background
+    if (selectedLayer === layer) selectedLayer = null;
     item.layers.splice(index, 1);
     item.original = null;                           // what the layers make is no longer the picture as it was drawn
     if (drag && drag.layer === layer) drag = null;
@@ -947,7 +1072,7 @@
     g.imageSmoothingQuality = 'high';
     const cover = Math.max(108 / img.naturalWidth, 72 / img.naturalHeight);
     g.drawImage(img, (108 - img.naturalWidth * cover) / 2, (72 - img.naturalHeight * cover) / 2, img.naturalWidth * cover, img.naturalHeight * cover);
-    item.layers = [{ name: t('background'), url: item.url, thumb: thumb.toDataURL('image/png'), visible: true, img, dx: 0, dy: 0, fixed: true }];
+    item.layers = [{ name: t('background'), url: item.url, thumb: thumb.toDataURL('image/png'), visible: true, img, dx: 0, dy: 0, fixed: true, texture: null, view: null }];
   }
 
   // ---------- Add to this picture: one new layer ----------
@@ -1160,6 +1285,7 @@
     if (!hasElements(item) || busy) return;
     await loadLayerImages(item);
     if (current !== item) return;
+    ensureViews(item);
     const size = canvasSize(item);
     live.width = size.w;
     live.height = size.h;
@@ -1172,10 +1298,11 @@
     redrawLive();
   }
 
-  // Keeps what was moved: the picture the layers make, its strip thumbnail, the saved copy.
+  // Keeps what was changed (a move, a texture): the picture the layers make, its strip thumbnail,
+  // the saved copy.
   async function commitMove() {
     const item = current;
-    if (!hasElements(item)) return;
+    if (!item || !item.layers) return;
     await flattenItem(item);
     item.thumb = await makeStripThumb(item.url, item.ratio);
     if (current !== item) { saveItem(item); return; }
@@ -1195,6 +1322,7 @@
     const { x, y } = liveToCanvas(e);
     const layer = layerAt(current, x, y);
     if (!layer) return;
+    selectLayer(layer);       // the element being dragged is the one whose texture can be changed
     e.preventDefault();
     try { live.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
     drag = { layer, x0: x, y0: y, dx0: layer.dx || 0, dy0: layer.dy || 0, moved: false };
@@ -1419,7 +1547,8 @@
         c.getContext('2d').drawImage(l.img, Math.round(l.dx || 0), Math.round(l.dy || 0));
         url = c.toDataURL('image/png');
       }
-      return { name: l.name, url, visible: l.visible, opacity: 100 };
+      // (a texture goes along as a setting, so it can still be changed over there)
+      return { name: l.name, url, visible: l.visible, opacity: 100, texture: l.texture ? { ...l.texture } : null };
     });
   }
 

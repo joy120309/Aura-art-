@@ -102,6 +102,32 @@
             </div>
           </div>
           <div class="ai-layer-chips" id="aiLayerChips"></div>
+          <p class="ai-layer-hint" id="aiTextureHint" hidden data-i18n="aiTextureHint">Pick a layer to give it a texture.</p>
+          <div class="ai-layer-props" id="aiLayerProps" hidden>
+            <div class="ai-layer-props-head"><span class="material-symbols-outlined">texture</span><span id="aiTextureFor"></span></div>
+            <label class="ai-prop-label" for="aiTexture" data-i18n="textureLabel">Texture</label>
+            <select id="aiTexture">
+              <option value="none" data-i18n="texture_none">None</option>
+              <option value="paper" data-i18n="texture_paper">Paper</option>
+              <option value="canvas" data-i18n="texture_canvas">Canvas</option>
+              <option value="grain" data-i18n="texture_grain">Film grain</option>
+              <option value="chalk" data-i18n="texture_chalk">Chalk</option>
+              <option value="watercolor" data-i18n="texture_watercolor">Watercolor</option>
+              <option value="stipple" data-i18n="texture_stipple">Stipple</option>
+              <option value="halftone" data-i18n="texture_halftone">Halftone</option>
+              <option value="kraft" data-i18n="texture_kraft">Cardboard</option>
+            </select>
+            <div class="ai-prop-sliders" id="aiTextureControls" hidden>
+              <div>
+                <label class="ai-prop-label" for="aiTextureAmount"><span data-i18n="textureAmount">Strength</span><span id="aiTextureAmountVal">70%</span></label>
+                <input type="range" id="aiTextureAmount" min="5" max="100" value="70">
+              </div>
+              <div>
+                <label class="ai-prop-label" for="aiTextureScale"><span data-i18n="textureScale">Size</span><span id="aiTextureScaleVal">100%</span></label>
+                <input type="range" id="aiTextureScale" min="25" max="300" value="100">
+              </div>
+            </div>
+          </div>
           <p class="ai-layer-hint" id="aiMoveHint" hidden data-i18n="aiMoveHint">Drag an element on the picture to move it. The background stays put.</p>
         </div>
 
@@ -227,6 +253,7 @@
 <script src="js/toast.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/handoff.js"></script>
+<script src="js/textures.js"></script>
 <script src="js/ai.js"></script>
 </body>
 </html>

@@ -460,6 +460,41 @@
 .ai-layer-chip .material-symbols-outlined { font-size: 18px; color: var(--text-dim); }
 .ai-layer-chip.off { opacity: .5; }
 .ai-layer-chip.off .thumb img { filter: grayscale(1); }
+/* the chip picks a layer (to give it a texture, say); its eye shows or hides it */
+.ai-layer-chip { padding-right: 44px; }
+.ai-layer-chip.selected { box-shadow: 0 0 0 2px var(--accent); }
+.ai-layer-eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-dim);
+}
+.ai-layer-eye:hover { background: var(--fill); }
+.ai-layer-eye .material-symbols-outlined { font-size: 18px; }
+.ai-layer-eye[aria-pressed="false"] { color: var(--text-faint); }
+/* the texture of the picked layer */
+.ai-layer-props {
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+.ai-layer-props[hidden] { display: none; }
+.ai-layer-props-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--text); }
+.ai-layer-props-head .material-symbols-outlined { font-size: 18px; color: var(--text-dim); }
+.ai-prop-label { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.ai-layer-props select { width: 100%; height: 34px; font-size: 13px; border-radius: 10px; }
+.ai-prop-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.ai-prop-sliders[hidden] { display: none; }
+.ai-prop-sliders > div { min-width: 0; }
 
 .ai-layers-row {
   display: flex;

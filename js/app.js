@@ -2371,6 +2371,11 @@
       layer.ctx.drawImage(img, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
       layer.visible = item.visible !== false;
       layer.opacity = Math.max(0, Math.min(100, Number(item.opacity) || 100));
+      // A texture chosen in AI Draw goes along as a setting (changeable here).
+      if (item.texture && window.AuraTexture) {
+        layer.texture = window.AuraTexture.clean(item.texture);
+        if (layer.texture) ensureView(layer);
+      }
       added++;
     }
     if (!added) return;
