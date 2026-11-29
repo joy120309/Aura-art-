@@ -94,7 +94,8 @@
     'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse',
     'aiMove', 'aiMoveTitle', 'aiMoveReset', 'aiMoveResetTitle', 'aiMoveHint', 'aiNoLayers',
     'aiAddStage1', 'aiAddStage2', 'aiAddedLayer', 'aiLayerRemove',
-    'aiTextureHint', 'aiLayerVisibility'
+    'aiTextureHint', 'aiLayerVisibility',
+    'aiQualityFast', 'aiSplitFailed'
   ];
 
   const DICT = {
@@ -310,7 +311,9 @@
       aiAddedLayer: 'Added “{name}” as a new layer. Drag it where you want it.',
       aiLayerRemove: 'Remove this layer',
       aiTextureHint: 'Pick a layer to give it a texture.',
-      aiLayerVisibility: 'Show or hide this layer'
+      aiLayerVisibility: 'Show or hide this layer',
+      aiQualityFast: 'Fast (~6 s)',
+      aiSplitFailed: "The picture is ready, but its layers couldn't be cut out. Press “Split into layers” to try again."
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -510,7 +513,9 @@
       aiAddedLayer: '“{name}”을(를) 새 레이어로 더했어요. 원하는 곳으로 끌어서 옮겨 보세요.',
       aiLayerRemove: '이 레이어 지우기',
       aiTextureHint: '레이어를 골라서 텍스처를 입혀 보세요.',
-      aiLayerVisibility: '이 레이어 보이기/숨기기'
+      aiLayerVisibility: '이 레이어 보이기/숨기기',
+      aiQualityFast: '빠름 (약 6초)',
+      aiSplitFailed: '그림은 완성됐지만 레이어를 나누지 못했어요. “Split into layers”를 눌러 다시 시도해 보세요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -709,7 +714,9 @@
       aiAddedLayer: '「{name}」を新しいレイヤーとして追加しました。好きな場所へドラッグしてください。',
       aiLayerRemove: 'このレイヤーを削除',
       aiTextureHint: 'レイヤーを選んでテクスチャを付けましょう。',
-      aiLayerVisibility: 'このレイヤーを表示/非表示'
+      aiLayerVisibility: 'このレイヤーを表示/非表示',
+      aiQualityFast: '高速（約6秒）',
+      aiSplitFailed: '絵はできましたが、レイヤーを切り出せませんでした。「Split into layers」でもう一度試してください。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -907,7 +914,9 @@
       aiAddedLayer: '已把“{name}”添加为新图层。把它拖到你想要的位置吧。',
       aiLayerRemove: '删除此图层',
       aiTextureHint: '选择一个图层，为它添加纹理。',
-      aiLayerVisibility: '显示或隐藏此图层'
+      aiLayerVisibility: '显示或隐藏此图层',
+      aiQualityFast: '快速（约6秒）',
+      aiSplitFailed: '图片已完成，但没能分出图层。请点击“Split into layers”重试。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -1110,7 +1119,9 @@
       aiAddedLayer: 'Añadido «{name}» como capa nueva. Arrástralo adonde quieras.',
       aiLayerRemove: 'Quitar esta capa',
       aiTextureHint: 'Elige una capa para darle una textura.',
-      aiLayerVisibility: 'Mostrar u ocultar esta capa'
+      aiLayerVisibility: 'Mostrar u ocultar esta capa',
+      aiQualityFast: 'Rápida (~6 s)',
+      aiSplitFailed: 'La imagen está lista, pero no se pudieron separar las capas. Pulsa «Split into layers» para intentarlo de nuevo.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1314,7 +1325,9 @@
       aiAddedLayer: '« {name} » ajouté comme nouveau calque. Faites-le glisser où vous voulez.',
       aiLayerRemove: 'Supprimer ce calque',
       aiTextureHint: 'Choisissez un calque pour lui donner une texture.',
-      aiLayerVisibility: 'Afficher ou masquer ce calque'
+      aiLayerVisibility: 'Afficher ou masquer ce calque',
+      aiQualityFast: 'Rapide (~6 s)',
+      aiSplitFailed: "L'image est prête, mais ses calques n'ont pas pu être détourés. Appuyez sur « Split into layers » pour réessayer."
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1518,7 +1531,9 @@
       aiAddedLayer: '„{name}“ als neue Ebene hinzugefügt. Zieh sie, wohin du möchtest.',
       aiLayerRemove: 'Diese Ebene entfernen',
       aiTextureHint: 'Wähle eine Ebene, um ihr eine Textur zu geben.',
-      aiLayerVisibility: 'Diese Ebene ein- oder ausblenden'
+      aiLayerVisibility: 'Diese Ebene ein- oder ausblenden',
+      aiQualityFast: 'Schnell (~6 s)',
+      aiSplitFailed: 'Das Bild ist fertig, aber die Ebenen konnten nicht freigestellt werden. Tippe auf „Split into layers“, um es erneut zu versuchen.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1720,7 +1735,9 @@
       aiAddedLayer: '«{name}» aggiunto come nuovo livello. Trascinalo dove vuoi.',
       aiLayerRemove: 'Rimuovi questo livello',
       aiTextureHint: 'Scegli un livello per dargli una texture.',
-      aiLayerVisibility: 'Mostra o nascondi questo livello'
+      aiLayerVisibility: 'Mostra o nascondi questo livello',
+      aiQualityFast: 'Veloce (~6 s)',
+      aiSplitFailed: "L'immagine è pronta, ma non è stato possibile ritagliare i livelli. Premi «Split into layers» per riprovare."
     }
   };
 

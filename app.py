@@ -313,8 +313,10 @@ DETAILED_IMAGE_MODELS = [
 ] + IMAGE_MODELS
 _image_model_index = {"standard": 0, "detailed": 0}   # first model of each list that isn't known to be gone
 
-# "high" on top of sunburst cost ~24 s for a modest gain, so both tiers ask for medium.
-IMAGE_QUALITY = {"standard": "medium", "detailed": "medium"}
+# "high" on top of sunburst cost ~24 s for a modest gain, so both tiers ask for medium. "fast" is
+# the same fast model one step lower (4.3 s instead of 5.8 s here, a little smoother). Lowering the
+# step on sunburst gains almost nothing (16.5 s instead of 19 s), so "detailed" stays as it is.
+IMAGE_QUALITY = {"fast": "low", "standard": "medium", "detailed": "medium"}
 # (size for the gpt-image-2 family, size for older models). The newer family
 # takes any size in multiples of 16 from ~0.65 MP up; ~0.7 MP renders far faster
 # than the 1.5 MP sizes older models are limited to, and is plenty for a screen.
@@ -671,6 +673,12 @@ BRAIN_SYSTEM = {
 }
 
 
+def _skip_brain(idea):
+    """A prompt that is already long and detailed gains little from being rewritten (and the step costs
+    ~2 s), so it is drawn as written."""
+    return len(idea) >= 180 or len(idea.split()) >= 32
+
+
 def _think(kind, idea, style_label, language, image=None):
     """The art director step: {"prompt", "note", "model"}, or None. Never raises: if the step
     fails or is slow, drawing goes on with the user's own words."""
@@ -867,7 +875,7 @@ def generate_image():
         kind = "add" if adding else "edit" if reference else "text"
         # Smart mode: an art director step first (see BRAIN_MODELS). The edits send it the picture.
         thought = None
-        if data.get("smart") is True:
+        if data.get("smart") is True and not (kind == "text" and _skip_brain(instruction)):
             brain_image = None
             if reference:
                 brain_image = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
@@ -884,6 +892,8 @@ def generate_image():
             prompt = _edit_prompt(thought["prompt"]) if thought else _add_prompt(instruction)
         else:
             prompt = _image_prompt(thought["prompt"] if thought else instruction, theme, bool(reference))
+            if data.get("compose") == "layers":
+                prompt += LAYER_PICTURE_HINT      # the page is going to cut this picture into layers next
         response, model = _generate_with_fallback(prompt, ratio, quality_key, reference)
         if response is None or response.status_code != 200:
             _release_image_slots(uid, claimed)
@@ -1206,7 +1216,7 @@ def generate_layers():
             # layers inherit its quality; then it is cut apart below.
             try:
                 thought = None
-                if data.get("smart") is True:
+                if data.get("smart") is True and not _skip_brain(idea):
                     thought = _think("new", idea, THEME_LABELS.get(theme, ""), language)
                     if thought:
                         print(f"[brain] {thought['model']} {time.time() - started:.1f}s")

@@ -406,12 +406,12 @@
   }
 
   function stageFor(seconds) {
-    if (busyAdding) {           // the picture is looked at, then the new element is drawn
+    if (busyAdding && !busyLayered) {   // the picture is looked at, then the new element is drawn
       if (seconds < 4) return t('aiAddStage1');
       if (seconds < 20) return t('aiAddStage2');
       return t('aiStageSlow');
     }
-    if (busyLayered) {          // the picture first, then it is read and cut apart
+    if (busyLayered) {          // the picture is read and cut apart
       if (seconds < 8) return t('aiLStage1');
       if (seconds < 24) return t('aiLStage2');
       if (seconds < 50) return t('aiLStage3');
@@ -679,7 +679,7 @@
         prompt: String(r.prompt || ''),
         style: String(r.style || ''),
         ratio: RATIOS[r.ratio] ? r.ratio : 'landscape',
-        quality: r.quality === 'detailed' ? 'detailed' : 'standard',
+        quality: ['fast', 'detailed'].includes(r.quality) ? r.quality : 'standard',
         posted: !!r.posted,
         postId: typeof r.postId === 'string' ? r.postId : '',
         note: typeof r.note === 'string' ? r.note : '',
@@ -703,7 +703,7 @@
         prompt: String(i.prompt || ''),
         style: String(i.style || ''),
         ratio: RATIOS[i.ratio] ? i.ratio : 'landscape',
-        quality: i.quality === 'detailed' ? 'detailed' : 'standard',
+        quality: ['fast', 'detailed'].includes(i.quality) ? i.quality : 'standard',
         posted: !!i.posted
       };
       try { item.thumb = await makeStripThumb(item.url, item.ratio); } catch (e) { continue; }
@@ -1389,6 +1389,51 @@
     return canvas.toDataURL('image/jpeg', 0.9);
   }
 
+  // The second half of "Split into layers" from a prompt: the picture is already on show, and its layers
+  // are cut out of it while it can be looked at (the picture stays visible under the "working" cover).
+  // If that fails the picture is simply kept, and the Split button on it can be pressed again.
+  async function cutApartPicture(item, token) {
+    setBusy(true, true, 'landscape', true);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      let response;
+      try {
+        response = await fetch('/api/generate-layers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({
+            prompt: '', theme: '', quality, lang: window.AuraI18n.getLang(),
+            image: await cropToCanvasShape(item.url), smart: false
+          }),
+          signal: controller.signal
+        });
+      } catch (e) {
+        throw failure('network');
+      }
+      let data = null;
+      try { data = await response.json(); } catch (e) { /* not JSON, e.g. a proxy error page */ }
+      if (!response.ok || !data || !data.background || !data.elements) {
+        throw failure((data && data.code) || 'failed', Number(response.headers.get('Retry-After')) || (data && data.retry_after));
+      }
+      const built = await buildLayeredItem(data, { prompt: item.prompt, theme: item.style, quality });
+      item.layers = built.layers;
+      item.original = built.original;                  // the picture as drawn: shown until a layer is changed
+      await flattenItem(item);
+      showAllowance(data.allowance);
+      saveItem(item);
+      setBusy(false);
+      show(item, false);
+    } catch (err) {
+      setBusy(false);
+      show(item, false);
+      window.showToast(t('aiSplitFailed'), '');
+      if (err.code === 'rate_limited') loadAllowance();
+    } finally {
+      clearTimeout(abortTimer);
+    }
+  }
+
   // ---------- Generate ----------
   // `opts.split`: a finished picture to cut into layers (the picture's own "Split into layers"
   // button); it needs no prompt, and keeps the picture's own style.
@@ -1398,6 +1443,11 @@
     // "Add to this picture" no longer makes a new picture: it adds one layer to this one.
     if (!splitOf && adding()) return addLayer(addBase());
     const layered = !!splitOf || layersOn;                   // (from the starting picture, if there is one)
+    // From a prompt, "Split into layers" is two steps, so that the picture can be looked at as soon as it
+    // is drawn (~8 s) instead of after everything (~20 s): the picture first, then its layers are cut out
+    // of it while it is on show. (A picture of your own is split in one go: there is nothing to look at.)
+    const progressive = layered && !splitOf && !reference;
+    const layeredCall = layered && !progressive;
     const request = {
       prompt: splitOf ? '' : promptEl.value.trim(),
       theme: splitOf ? '' : styleEl.value,
@@ -1412,7 +1462,7 @@
     // Layered pictures are always landscape, whatever the format setting says.
     const trimmed = !!splitOf && !!current && current.ratio !== 'landscape';
     setStatus('', '');
-    setBusy(true, layered, layered ? 'landscape' : request.ratio);
+    setBusy(true, layeredCall, layered ? 'landscape' : request.ratio);
 
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -1422,17 +1472,18 @@
 
       // Layers fill the studio's 3:2 canvas, so a starting picture of another shape is trimmed to it first.
       const layerPicture = splitOf ? await cropToCanvasShape(splitOf)
-        : layered && reference ? await cropToCanvasShape(reference) : undefined;
+        : layeredCall && reference ? await cropToCanvasShape(reference) : undefined;
 
       let response;
       try {
-        response = await fetch(layered ? '/api/generate-layers' : '/api/generate', {
+        response = await fetch(layeredCall ? '/api/generate-layers' : '/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify(layered
+          body: JSON.stringify(layeredCall
             ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(),
                 image: layerPicture, smart: smartOn }
-            : { ...request, image: reference || undefined, smart: smartOn, lang: window.AuraI18n.getLang() }),
+            : { ...request, image: reference || undefined, smart: smartOn, lang: window.AuraI18n.getLang(),
+                compose: progressive ? 'layers' : undefined }),
           signal: controller.signal
         });
       } catch (e) {
@@ -1441,10 +1492,10 @@
 
       let data = null;
       try { data = await response.json(); } catch (e) { /* not JSON, e.g. a proxy error page */ }
-      // From a prompt the layers are cut out of a picture drawn first; if nothing in it could be
-      // separated, the answer is that picture alone (`layers: false`) rather than an error.
-      const cutApart = layered && data && data.layers !== false;
-      const picture = layered && data && data.layers === false;
+      // From a picture of your own the layers come back in one go; if nothing in it could be separated
+      // the answer is that picture alone (`layers: false`) rather than an error.
+      const cutApart = layeredCall && data && data.layers !== false;
+      const picture = layeredCall && data && data.layers === false;
       if (!response.ok || !data || !(cutApart ? data.background && data.elements : data.image)) {
         const code = (data && data.code) || (response.status === 401 ? 'auth' : 'failed');
         throw failure(code, Number(response.headers.get('Retry-After')) || (data && data.retry_after));
@@ -1479,6 +1530,7 @@
       if (window.matchMedia('(max-width: 980px)').matches) {
         frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      if (progressive) await cutApartPicture(item, token);
     } catch (err) {
       setBusy(false);
       showCurrentOrEmpty();
@@ -1671,7 +1723,7 @@
   (function init() {
     const prefs = readJSON('local', PREFS_KEY, {});
     if (RATIOS[prefs.ratio]) ratio = prefs.ratio;
-    if (prefs.quality === 'detailed') quality = 'detailed';
+    if (['fast', 'detailed'].includes(prefs.quality)) quality = prefs.quality;
     if (typeof prefs.style === 'string' && Array.from(styleEl.options).some((o) => o.value === prefs.style)) {
       styleEl.value = prefs.style;
     }
