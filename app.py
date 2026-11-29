@@ -638,6 +638,24 @@ BRAIN_SYSTEM = {
         "- No text inside the picture unless the user asked for words.\n"
         + _BRAIN_NOTE.format(what="do")
     ),
+    "layer": (
+        "You are Aura's art director. The user wants to ADD one new element to the attached picture. It will be drawn "
+        "on its own as a cut-out and placed on top of the picture as a new layer; the picture itself is not changed. "
+        'Reply with JSON only: {"name": "...", "prompt": "...", "box": {"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0}, '
+        '"note": "..."}\n\n'
+        '- "name": one or two words naming the new element, written in the language named in the request.\n'
+        '- "prompt" (English, 30 to 80 words): what to draw, as ONE self-contained subject, ready to be drawn alone on '
+        "a transparent background: its pose, facing direction, colors and materials, and the art style, lighting "
+        "direction and color palette of the attached picture so that it matches it. Do not describe the background "
+        "or the rest of the picture. If the user asks for something that is not one object (a rainbow, snow, fog, "
+        "sparkles, a beam of light), describe it as a single overlay that covers the area it spans, with soft "
+        "see-through edges.\n"
+        '- "box": where it goes, as fractions of the picture\'s width and height (x and y are the top-left corner), '
+        "sized realistically for this picture (a cat on the ground is far smaller than a tree) and fully inside the "
+        "frame; for an overlay, the area it covers.\n"
+        "- No text inside the element unless the user asked for words.\n"
+        + _BRAIN_NOTE.format(what="add and where")
+    ),
     "polish": (
         "You are Aura's art director. The user attached a sketch, photo or rough picture and may have added an "
         "instruction (in any language). Write the prompt for an image model that will turn it into a finished "
@@ -698,7 +716,7 @@ def _think(kind, idea, style_label, language, image=None):
             return None
         if len(prompt) < 12:
             return None
-        return {"prompt": prompt, "note": note, "model": model}
+        return {"prompt": prompt, "note": note, "model": model, "data": out}
     if _brain_index >= len(BRAIN_MODELS):
         _brain_index = 0
     return None
@@ -1037,6 +1055,115 @@ def _layer_jobs_from_image(plan, theme):
             True,
         ))
     return jobs
+
+
+# ---------------------------------------------------------------------------
+# AI Draw, "add to this picture": ONE new element, drawn alone on a transparent background and
+# handed back to be placed on top of the picture as a new layer. The picture and its layers are
+# never redrawn (an edit pass used to give a whole new picture every time).
+# ---------------------------------------------------------------------------
+ADD_LAYER_WITH_PICTURE = (
+    "Use the attached picture only as a guide for the art style, lighting and colors. Draw ONLY this new subject, "
+    "which is NOT in the picture: "
+)
+ADD_LAYER_TAIL = (
+    " Output it alone as an isolated cut-out on a transparent background (nothing from any picture may appear in "
+    "the output): no ground, no shadow, no scenery, no other objects; the whole subject fully visible with a margin "
+    "around it. No text, no watermark."
+)
+_DEFAULT_BOX = {"x": 0.3, "y": 0.3, "w": 0.4, "h": 0.4}
+
+
+def _clean_box(raw):
+    """A box as fractions of the picture, inside it; the middle of the picture if the model gave nonsense."""
+    try:
+        x, y, w, h = (float(raw[key]) for key in ("x", "y", "w", "h"))
+    except (KeyError, TypeError, ValueError):
+        return dict(_DEFAULT_BOX)
+    w = min(max(w, 0.06), 1.0)
+    h = min(max(h, 0.06), 1.0)
+    return {"x": min(max(x, 0.0), 1.0 - w), "y": min(max(y, 0.0), 1.0 - h), "w": w, "h": h}
+
+
+@app.route("/api/add-layer", methods=["POST"])
+def add_layer():
+    uid, failure = _authenticate()
+    if failure:
+        return failure
+
+    data = request.get_json(silent=True) or {}
+    idea = " ".join(str(data.get("prompt") or "").split())[:MAX_PROMPT_CHARS]
+    quality_key = data.get("quality") if data.get("quality") in IMAGE_QUALITY else "standard"
+    language = LANGUAGE_NAMES.get(data.get("lang"), "English")
+    if not idea:
+        return _ai_error("empty", "Write a prompt first.", 400)
+    if not data.get("image"):
+        return _ai_error("bad_image", "There is no picture to add to.", 400)
+    try:
+        reference = _decode_reference(str(data["image"]))
+    except ValueError:
+        return _ai_error("bad_image", "That image couldn't be used. Try a PNG, JPEG or WebP.", 400)
+    try:
+        aspect = min(3.0, max(0.33, float(data.get("aspect") or 1.5)))   # the picture's width / height
+    except (TypeError, ValueError):
+        aspect = 1.5
+
+    claimed, wait, capacity = _claim_image_slots(uid, 1)
+    if not claimed:
+        return _limit_error(wait, capacity)
+    if not _ai_slots.acquire(blocking=False):
+        _release_image_slots(uid, claimed)
+        return _ai_error("busy", "Aura is busy right now. Try again in a moment.", 429)
+
+    try:
+        started = time.time()
+        picture = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
+        # Smart: the art director looks at the picture and decides what exactly to draw and where it goes.
+        thought = None
+        if data.get("smart") is True:
+            thought = _think("layer", idea, "", language, picture)
+            if thought:
+                print(f"[brain] {thought['model']} {time.time() - started:.1f}s")
+        info = thought["data"] if thought else {}
+        description = thought["prompt"] if thought else idea
+        name = _short(info.get("name"), 30) or _short(idea, 24) or "Layer"
+        box = _clean_box(info.get("box"))
+        shape = (box["w"] * aspect) / max(0.01, box["h"])
+        ratio = "landscape" if shape > 1.25 else "portrait" if shape < 0.8 else "square"
+
+        # First with the picture as a guide for style, light and color; if that can't be done, alone.
+        response = model = None
+        for guide, prefix in ((reference, ADD_LAYER_WITH_PICTURE), (None, "")):
+            response, model = _generate_with_fallback(
+                prefix + _sentence(description) + ADD_LAYER_TAIL, ratio, quality_key, guide, True)
+            if response is not None and response.status_code == 200 and _image_b64(response):
+                break
+            if response is not None and _openai_error(response)[0] in ("moderation_blocked", "content_policy_violation"):
+                break
+        if response is None or response.status_code != 200:
+            _release_image_slots(uid, claimed)
+            return _image_failure(response)
+        b64_image = _image_b64(response)
+        if not b64_image:
+            _release_image_slots(uid, claimed)
+            return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
+
+        seconds = time.time() - started
+        print(f"[add-layer] {model} {ratio}{' smart' if thought else ''} {seconds:.1f}s")
+        extra = {"note": thought["note"], "thought": thought["prompt"]} if thought else {}
+        return jsonify(
+            element={"name": name, "box": box, "image": f"data:image/webp;base64,{b64_image}"},
+            model=model,
+            seconds=round(seconds, 1),
+            allowance=_allowance(uid),
+            **extra,
+        )
+    except requests.RequestException as exc:
+        print(f"[add-layer] request failed: {exc!r}")
+        _release_image_slots(uid, claimed)
+        return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
+    finally:
+        _ai_slots.release()
 
 
 @app.route("/api/generate-layers", methods=["POST"])

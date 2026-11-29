@@ -92,7 +92,8 @@
     'aiLayersFromPic',
     'aiSplitTitle',
     'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse',
-    'aiMove', 'aiMoveTitle', 'aiMoveReset', 'aiMoveResetTitle', 'aiMoveHint', 'aiNoLayers'
+    'aiMove', 'aiMoveTitle', 'aiMoveReset', 'aiMoveResetTitle', 'aiMoveHint', 'aiNoLayers',
+    'aiAddStage1', 'aiAddStage2', 'aiAddedLayer', 'aiLayerRemove'
   ];
 
   const DICT = {
@@ -285,11 +286,11 @@
       postDeleted: 'Post deleted.',
       textureEmptyHint: 'This layer is empty. The texture will show on whatever you draw on it.',
       aiAddLabel: 'Add to this picture',
-      aiAddHint: 'Keeps the picture you see and only adds what you write.',
+      aiAddHint: 'Adds what you write as one new layer on top. The picture and its layers stay exactly as they are.',
       aiAddHintNone: 'Make, open or attach a picture first, then you can add to it.',
       aiAddPrompt: 'What should I add?',
       aiAddPlaceholder: 'For example: a rainbow over the hills, or a small boat on the lake…',
-      aiAddGenerate: 'Add to picture',
+      aiAddGenerate: 'Add a layer',
       aiLayersFromPic: 'Starting from your picture: its main subjects are cut out onto their own layers, and the picture is trimmed to landscape.',
       aiSplitTitle: "Cuts this picture's main subjects out onto their own layers (about 15 seconds)",
       aiSmart: 'Smart',
@@ -302,7 +303,11 @@
       aiMoveReset: 'Reset',
       aiMoveResetTitle: 'Put the layers back where they were',
       aiMoveHint: 'Drag an element on the picture to move it. The background stays put.',
-      aiNoLayers: "I couldn't find separate subjects to cut out, so here is the picture as one."
+      aiNoLayers: "I couldn't find separate subjects to cut out, so here is the picture as one.",
+      aiAddStage1: 'Looking at your picture…',
+      aiAddStage2: 'Drawing the new layer…',
+      aiAddedLayer: 'Added “{name}” as a new layer. Drag it where you want it.',
+      aiLayerRemove: 'Remove this layer'
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -479,11 +484,11 @@
       postDeleted: '게시물을 삭제했어요.',
       textureEmptyHint: '이 레이어가 비어 있어요. 텍스처는 이 레이어에 그린 부분에 나타나요.',
       aiAddLabel: '이 그림에 추가하기',
-      aiAddHint: '지금 보이는 그림은 그대로 두고, 적은 것만 더해요.',
+      aiAddHint: '적은 것을 새 레이어 하나로 그림 위에 더해요. 원래 그림과 레이어는 그대로 남아요.',
       aiAddHintNone: '먼저 그림을 만들거나 열거나 첨부해 주세요. 그러면 거기에 추가할 수 있어요.',
       aiAddPrompt: '무엇을 추가할까요?',
       aiAddPlaceholder: '예: 언덕 위의 무지개, 호수 위의 작은 배…',
-      aiAddGenerate: '그림에 추가하기',
+      aiAddGenerate: '레이어 추가하기',
       aiLayersFromPic: '올린 그림에서 시작해요. 주요 대상이 각자의 레이어로 분리되고, 그림은 가로 비율로 잘려요.',
       aiSplitTitle: '이 그림의 주요 대상을 각자의 레이어로 분리해요 (약 15초)',
       aiSmart: '똑똑하게',
@@ -496,7 +501,11 @@
       aiMoveReset: '되돌리기',
       aiMoveResetTitle: '레이어를 처음 위치로 되돌려요',
       aiMoveHint: '그림 위의 요소를 끌어서 옮겨 보세요. 배경은 움직이지 않아요.',
-      aiNoLayers: '따로 떼어낼 대상을 찾지 못해서 한 장의 그림으로 보여 드려요.'
+      aiNoLayers: '따로 떼어낼 대상을 찾지 못해서 한 장의 그림으로 보여 드려요.',
+      aiAddStage1: '그림을 살펴보는 중…',
+      aiAddStage2: '새 레이어를 그리는 중…',
+      aiAddedLayer: '“{name}”을(를) 새 레이어로 더했어요. 원하는 곳으로 끌어서 옮겨 보세요.',
+      aiLayerRemove: '이 레이어 지우기'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -672,11 +681,11 @@
       postDeleted: '投稿を削除しました。',
       textureEmptyHint: 'このレイヤーは空です。テクスチャは、このレイヤーに描いた部分に表示されます。',
       aiAddLabel: 'この絵に追加する',
-      aiAddHint: '今見えている絵はそのまま残し、書いたものだけを描き足します。',
+      aiAddHint: '書いたものを新しいレイヤー1枚として絵の上に重ねます。元の絵とレイヤーはそのままです。',
       aiAddHintNone: 'まず絵を作る・開く・添付してください。そこに描き足せます。',
       aiAddPrompt: '何を追加しますか？',
       aiAddPlaceholder: '例：丘の上の虹、湖に浮かぶ小さなボート…',
-      aiAddGenerate: '絵に追加する',
+      aiAddGenerate: 'レイヤーを追加',
       aiLayersFromPic: '添付した絵から始めます。主な被写体が個別のレイヤーに切り出され、絵は横長にトリミングされます。',
       aiSplitTitle: 'この絵の主な被写体を個別のレイヤーに切り出します（約15秒）',
       aiSmart: 'スマート',
@@ -689,7 +698,11 @@
       aiMoveReset: '元に戻す',
       aiMoveResetTitle: 'レイヤーを元の位置に戻します',
       aiMoveHint: '絵の上の要素をドラッグして動かせます。背景は動きません。',
-      aiNoLayers: '切り出せる被写体が見つからなかったので、一枚の絵として表示します。'
+      aiNoLayers: '切り出せる被写体が見つからなかったので、一枚の絵として表示します。',
+      aiAddStage1: '絵を見ています…',
+      aiAddStage2: '新しいレイヤーを描いています…',
+      aiAddedLayer: '「{name}」を新しいレイヤーとして追加しました。好きな場所へドラッグしてください。',
+      aiLayerRemove: 'このレイヤーを削除'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -864,11 +877,11 @@
       postDeleted: '帖子已删除。',
       textureEmptyHint: '这个图层还是空的。纹理会显示在你在该图层上绘制的内容上。',
       aiAddLabel: '在这幅画上添加',
-      aiAddHint: '保留你现在看到的画面，只添加你写的内容。',
+      aiAddHint: '把你写的内容作为一个新图层叠加在画面上。原图和原有图层保持不变。',
       aiAddHintNone: '请先生成、打开或添加一幅画，然后就可以在上面添加内容。',
       aiAddPrompt: '要添加什么？',
       aiAddPlaceholder: '例如：山丘上的彩虹、湖面上的小船…',
-      aiAddGenerate: '添加到画中',
+      aiAddGenerate: '添加图层',
       aiLayersFromPic: '从你的图片开始：主要对象会被抠到各自的图层上，图片会被裁成横向。',
       aiSplitTitle: '把这幅画的主要对象分到各自的图层上（约15秒）',
       aiSmart: '智能',
@@ -881,7 +894,11 @@
       aiMoveReset: '还原',
       aiMoveResetTitle: '把图层放回原来的位置',
       aiMoveHint: '在图片上拖动元素即可移动。背景不会动。',
-      aiNoLayers: '没有找到可以单独抠出的对象，所以显示为一张完整的图片。'
+      aiNoLayers: '没有找到可以单独抠出的对象，所以显示为一张完整的图片。',
+      aiAddStage1: '正在查看你的图片…',
+      aiAddStage2: '正在绘制新图层…',
+      aiAddedLayer: '已把“{name}”添加为新图层。把它拖到你想要的位置吧。',
+      aiLayerRemove: '删除此图层'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -1061,11 +1078,11 @@
       postDeleted: 'Publicación eliminada.',
       textureEmptyHint: 'Esta capa está vacía. La textura se verá sobre lo que dibujes en ella.',
       aiAddLabel: 'Añadir a esta imagen',
-      aiAddHint: 'Mantiene la imagen que ves y solo añade lo que escribas.',
+      aiAddHint: 'Añade lo que escribas como una capa nueva encima. La imagen y sus capas se quedan tal cual.',
       aiAddHintNone: 'Crea, abre o adjunta primero una imagen y luego podrás añadirle cosas.',
       aiAddPrompt: '¿Qué quieres añadir?',
       aiAddPlaceholder: 'Por ejemplo: un arcoíris sobre las colinas, un barquito en el lago…',
-      aiAddGenerate: 'Añadir a la imagen',
+      aiAddGenerate: 'Añadir una capa',
       aiLayersFromPic: 'Parte de tu imagen: sus elementos principales se recortan en capas propias y la imagen se recorta a formato horizontal.',
       aiSplitTitle: 'Separa los elementos principales de esta imagen en capas propias (unos 15 s)',
       aiSmart: 'Inteligente',
@@ -1078,7 +1095,11 @@
       aiMoveReset: 'Restablecer',
       aiMoveResetTitle: 'Devuelve las capas a su sitio original',
       aiMoveHint: 'Arrastra un elemento sobre la imagen para moverlo. El fondo no se mueve.',
-      aiNoLayers: 'No encontré elementos que separar, así que aquí tienes la imagen entera.'
+      aiNoLayers: 'No encontré elementos que separar, así que aquí tienes la imagen entera.',
+      aiAddStage1: 'Mirando tu imagen…',
+      aiAddStage2: 'Dibujando la nueva capa…',
+      aiAddedLayer: 'Añadido «{name}» como capa nueva. Arrástralo adonde quieras.',
+      aiLayerRemove: 'Quitar esta capa'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1259,11 +1280,11 @@
       postDeleted: 'Publication supprimée.',
       textureEmptyHint: 'Ce calque est vide. La texture apparaîtra sur ce que vous y dessinerez.',
       aiAddLabel: 'Ajouter à cette image',
-      aiAddHint: "Garde l'image affichée et ajoute seulement ce que vous écrivez.",
+      aiAddHint: "Ajoute ce que vous écrivez comme un nouveau calque par-dessus. L'image et ses calques restent intacts.",
       aiAddHintNone: "Créez, ouvrez ou joignez d'abord une image, vous pourrez ensuite y ajouter des éléments.",
       aiAddPrompt: 'Que faut-il ajouter ?',
       aiAddPlaceholder: 'Par exemple : un arc-en-ciel au-dessus des collines, un petit bateau sur le lac…',
-      aiAddGenerate: "Ajouter à l'image",
+      aiAddGenerate: 'Ajouter un calque',
       aiLayersFromPic: "À partir de votre image : ses principaux sujets sont détourés sur leurs propres calques, et l'image est recadrée en paysage.",
       aiSplitTitle: 'Détoure les principaux sujets de cette image sur leurs propres calques (environ 15 s)',
       aiSmart: 'Malin',
@@ -1276,7 +1297,11 @@
       aiMoveReset: 'Réinitialiser',
       aiMoveResetTitle: "Remet les calques à leur place d'origine",
       aiMoveHint: "Faites glisser un élément sur l'image pour le déplacer. L'arrière-plan ne bouge pas.",
-      aiNoLayers: "Je n'ai pas trouvé de sujet à détourer, voici donc l'image en un seul bloc."
+      aiNoLayers: "Je n'ai pas trouvé de sujet à détourer, voici donc l'image en un seul bloc.",
+      aiAddStage1: "J'examine votre image…",
+      aiAddStage2: 'Je dessine le nouveau calque…',
+      aiAddedLayer: '« {name} » ajouté comme nouveau calque. Faites-le glisser où vous voulez.',
+      aiLayerRemove: 'Supprimer ce calque'
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1457,11 +1482,11 @@
       postDeleted: 'Beitrag gelöscht.',
       textureEmptyHint: 'Diese Ebene ist leer. Die Textur erscheint auf allem, was du darauf zeichnest.',
       aiAddLabel: 'Zu diesem Bild hinzufügen',
-      aiAddHint: 'Behält das Bild, das du siehst, und fügt nur hinzu, was du schreibst.',
+      aiAddHint: 'Fügt, was du schreibst, als eine neue Ebene obenauf hinzu. Das Bild und seine Ebenen bleiben unverändert.',
       aiAddHintNone: 'Erstelle, öffne oder füge zuerst ein Bild an, dann kannst du etwas hinzufügen.',
       aiAddPrompt: 'Was soll hinzukommen?',
       aiAddPlaceholder: 'Zum Beispiel: ein Regenbogen über den Hügeln, ein kleines Boot auf dem See…',
-      aiAddGenerate: 'Zum Bild hinzufügen',
+      aiAddGenerate: 'Ebene hinzufügen',
       aiLayersFromPic: 'Ausgehend von deinem Bild: Die Hauptmotive werden auf eigene Ebenen freigestellt, und das Bild wird auf Querformat zugeschnitten.',
       aiSplitTitle: 'Stellt die Hauptmotive dieses Bildes auf eigene Ebenen frei (etwa 15 s)',
       aiSmart: 'Smart',
@@ -1474,7 +1499,11 @@
       aiMoveReset: 'Zurücksetzen',
       aiMoveResetTitle: 'Setzt die Ebenen an ihren ursprünglichen Platz zurück',
       aiMoveHint: 'Zieh ein Element auf dem Bild, um es zu verschieben. Der Hintergrund bleibt stehen.',
-      aiNoLayers: 'Ich habe keine einzelnen Motive zum Freistellen gefunden, deshalb siehst du das Bild als Ganzes.'
+      aiNoLayers: 'Ich habe keine einzelnen Motive zum Freistellen gefunden, deshalb siehst du das Bild als Ganzes.',
+      aiAddStage1: 'Ich sehe mir dein Bild an…',
+      aiAddStage2: 'Ich zeichne die neue Ebene…',
+      aiAddedLayer: '„{name}“ als neue Ebene hinzugefügt. Zieh sie, wohin du möchtest.',
+      aiLayerRemove: 'Diese Ebene entfernen'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1653,11 +1682,11 @@
       postDeleted: 'Post eliminato.',
       textureEmptyHint: 'Questo livello è vuoto. La texture comparirà su ciò che disegnerai al suo interno.',
       aiAddLabel: 'Aggiungi a questa immagine',
-      aiAddHint: "Mantiene l'immagine che vedi e aggiunge solo ciò che scrivi.",
+      aiAddHint: "Aggiunge ciò che scrivi come un nuovo livello sopra. L'immagine e i suoi livelli restano invariati.",
       aiAddHintNone: "Crea, apri o allega prima un'immagine, poi potrai aggiungervi qualcosa.",
       aiAddPrompt: 'Cosa vuoi aggiungere?',
       aiAddPlaceholder: 'Per esempio: un arcobaleno sulle colline, una barchetta sul lago…',
-      aiAddGenerate: "Aggiungi all'immagine",
+      aiAddGenerate: 'Aggiungi un livello',
       aiLayersFromPic: "Parte dalla tua immagine: i soggetti principali vengono ritagliati su livelli propri e l'immagine viene tagliata in orizzontale.",
       aiSplitTitle: 'Ritaglia i soggetti principali di questa immagine su livelli propri (circa 15 s)',
       aiSmart: 'Smart',
@@ -1670,7 +1699,11 @@
       aiMoveReset: 'Ripristina',
       aiMoveResetTitle: 'Rimette i livelli dove si trovavano',
       aiMoveHint: "Trascina un elemento sull'immagine per spostarlo. Lo sfondo resta fermo.",
-      aiNoLayers: "Non ho trovato soggetti da ritagliare, quindi ecco l'immagine intera."
+      aiNoLayers: "Non ho trovato soggetti da ritagliare, quindi ecco l'immagine intera.",
+      aiAddStage1: 'Guardo la tua immagine…',
+      aiAddStage2: 'Disegno il nuovo livello…',
+      aiAddedLayer: '«{name}» aggiunto come nuovo livello. Trascinalo dove vuoi.',
+      aiLayerRemove: 'Rimuovi questo livello'
     }
   };
 

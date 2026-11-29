@@ -72,7 +72,8 @@
   let layersOn = false;         // "Split into layers": a background plus separate elements
   let ratioBeforeLayers = null;
   let busyLayered = false;
-  let addOn = false;            // "Add to this picture": a prompt adds to the picture on show
+  let busyAdding = false;       // a new layer is being drawn onto the picture on show
+  let addOn = false;           // "Add to this picture": a prompt adds to the picture on show
   let smartOn = true;           // "Smart": Aura thinks about the idea before drawing it
   // Layered pictures use the image model's own landscape size, so nothing is resampled. (They used to
   // be cut to the studio's 900x600, which made them softer than a normal picture of the same idea.)
@@ -405,6 +406,11 @@
   }
 
   function stageFor(seconds) {
+    if (busyAdding) {           // the picture is looked at, then the new element is drawn
+      if (seconds < 4) return t('aiAddStage1');
+      if (seconds < 20) return t('aiAddStage2');
+      return t('aiStageSlow');
+    }
     if (busyLayered) {          // the picture first, then it is read and cut apart
       if (seconds < 8) return t('aiLStage1');
       if (seconds < 24) return t('aiLStage2');
@@ -423,9 +429,13 @@
     stageText.textContent = stageFor(seconds);
   }
 
-  function setBusy(on, layered = false, shape = ratio) {
+  // `adds`: a layer is being added to the picture on show, so the picture stays visible under a
+  // translucent "working" cover instead of being replaced by the waiting animation.
+  function setBusy(on, layered = false, shape = ratio, adds = false) {
     busy = on;
     busyLayered = on && layered;
+    busyAdding = on && adds;
+    frame.classList.toggle('adding', on && adds);
     frame.setAttribute('aria-busy', String(on));
     generateBtn.disabled = on;
     generateBtn.classList.toggle('busy', on);
@@ -437,7 +447,7 @@
     if (on) {
       leaveMoveMode();
       frame.dataset.ratio = shape;
-      frame.dataset.state = 'busy';
+      if (!adds) frame.dataset.state = 'busy';
       actions.hidden = true;
       startedAt = performance.now();
       tick();
@@ -766,8 +776,9 @@
     return { name, url: canvas.toDataURL(type, 0.95), thumb: thumb.toDataURL('image/png'), visible: true, img: null, dx: 0, dy: 0, fixed };
   }
 
-  // Trims a cut-out to what is actually drawn and fits it into the box the plan gave it.
-  function placeElement(img, box) {
+  // Trims a cut-out to what is actually drawn and fits it into the box the plan gave it, on a canvas
+  // of `cw` x `ch` (a layered picture's own size).
+  function placeElement(img, box, cw = CANVAS_W, ch = CANVAS_H) {
     const src = document.createElement('canvas');
     src.width = img.naturalWidth;
     src.height = img.naturalHeight;
@@ -796,11 +807,11 @@
     // A "cut-out" that fills nearly the whole frame, for something planned to be small, is the
     // model ignoring the transparency rather than a subject: leave it out.
     if (sw * sh > 0.9 * src.width * src.height && box.w * box.h < 0.5) return null;
-    const bx = box.x * CANVAS_W, by = box.y * CANVAS_H, bw = box.w * CANVAS_W, bh = box.h * CANVAS_H;
+    const bx = box.x * cw, by = box.y * ch, bw = box.w * cw, bh = box.h * ch;
     const scale = Math.min(bw / sw, bh / sh, 2);
     const dw = sw * scale, dh = sh * scale;
     const dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
-    const out = newCanvas();
+    const out = newCanvas(cw, ch);
     const octx = out.getContext('2d');
     octx.imageSmoothingQuality = 'high';
     octx.drawImage(src, minX, minY, sw, sh, dx, dy, dw, dh);
@@ -868,7 +879,9 @@
     const layers = item.layers || [];
     layerBar.hidden = layers.length === 0;
     layerChips.textContent = '';
-    layers.forEach((layer) => {
+    layers.forEach((layer, index) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ai-layer-wrap';
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'ai-layer-chip' + (layer.visible ? '' : ' off');
@@ -886,9 +899,134 @@
       eye.textContent = layer.visible ? 'visibility' : 'visibility_off';
       chip.append(thumb, label, eye);
       chip.addEventListener('click', () => toggleLayer(item, layer));
-      layerChips.appendChild(chip);
+      wrap.appendChild(chip);
+      // Every layer but the background can be taken off again (a layer added by mistake, say).
+      if (index > 0 && !layer.fixed) {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'ai-layer-x';
+        x.title = t('aiLayerRemove');
+        x.setAttribute('aria-label', t('aiLayerRemove'));
+        x.innerHTML = '<span class="material-symbols-outlined">close</span>';
+        x.addEventListener('click', () => removeLayer(item, layer));
+        wrap.appendChild(x);
+      }
+      layerChips.appendChild(wrap);
     });
     updateMoveButtons();
+  }
+
+  async function removeLayer(item, layer) {
+    const index = item.layers.indexOf(layer);
+    if (index < 1 || layer.fixed) return;          // never the background
+    item.layers.splice(index, 1);
+    item.original = null;                           // what the layers make is no longer the picture as it was drawn
+    if (drag && drag.layer === layer) drag = null;
+    if (hoverLayer === layer) hoverLayer = null;
+    if (!hasElements(item)) leaveMoveMode();
+    await flattenItem(item);
+    item.thumb = await makeStripThumb(item.url, item.ratio);
+    if (current !== item) { saveItem(item); return; }
+    image.src = item.url;
+    renderLayerChips(item);
+    renderHistory();
+    saveItem(item);
+    redrawLive();
+  }
+
+  // A flat picture becomes a layered one without being touched: the picture itself is the background
+  // layer (the same image, not re-encoded) and layers can be put on top of it.
+  async function ensureLayered(item) {
+    if (item.layers && item.layers.length) {
+      await loadLayerImages(item);
+      return;
+    }
+    const img = await loadImage(item.url);
+    const thumb = newCanvas(108, 72);
+    const g = thumb.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    const cover = Math.max(108 / img.naturalWidth, 72 / img.naturalHeight);
+    g.drawImage(img, (108 - img.naturalWidth * cover) / 2, (72 - img.naturalHeight * cover) / 2, img.naturalWidth * cover, img.naturalHeight * cover);
+    item.layers = [{ name: t('background'), url: item.url, thumb: thumb.toDataURL('image/png'), visible: true, img, dx: 0, dy: 0, fixed: true }];
+  }
+
+  // ---------- Add to this picture: one new layer ----------
+  // The picture on show is NOT redrawn. The element you describe is drawn alone on a transparent
+  // background and put on top as one new layer; every layer that was there (and where it was moved
+  // to, and whether it was hidden) stays exactly as it is. A flat picture becomes a layered one,
+  // with itself as the background. An attached picture becomes a new item the same way.
+  async function addLayer(base) {
+    const idea = promptEl.value.trim();
+    if (!idea) {
+      setStatus(t('aiErrEmpty'), 'error');
+      promptEl.focus();
+      return;
+    }
+    setStatus('', '');
+    setBusy(true, false, base.ratio, true);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const user = firebase.auth().currentUser || await authReady;
+      const token = await user.getIdToken();
+      const picture = await loadImage(base.url);
+
+      let response;
+      try {
+        response = await fetch('/api/add-layer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({
+            prompt: idea, image: base.url, quality, smart: smartOn, lang: window.AuraI18n.getLang(),
+            aspect: picture.naturalWidth / picture.naturalHeight
+          }),
+          signal: controller.signal
+        });
+      } catch (e) {
+        throw failure('network');
+      }
+      let data = null;
+      try { data = await response.json(); } catch (e) { /* not JSON, e.g. a proxy error page */ }
+      if (!response.ok || !data || !data.element || !data.element.image) {
+        const code = (data && data.code) || (response.status === 401 ? 'auth' : 'failed');
+        throw failure(code, Number(response.headers.get('Retry-After')) || (data && data.retry_after));
+      }
+      const element = await loadImage(data.element.image);
+
+      // The item that gets the layer: the picture on show, or a new one made from the attached picture.
+      const item = base.fromUpload
+        ? { id: String(Date.now()), url: base.url, prompt: idea, style: '', ratio: base.ratio, quality, posted: false }
+        : current;
+      await ensureLayered(item);
+      const size = canvasSize(item);
+      const placed = placeElement(element, data.element.box, size.w, size.h);
+      if (!placed) throw failure('failed');
+      const layer = makeLayer(data.element.name || idea.slice(0, 24), placed.canvas, placed.rect, 'image/png');
+      item.layers.push(layer);                         // on top; the others are untouched
+      item.original = null;                            // the picture is now what the layers make
+      item.note = data.note || item.note || '';
+      item.thought = data.thought || item.thought || '';
+      await flattenItem(item);
+      item.thumb = await makeStripThumb(item.url, item.ratio);
+      if (!history.includes(item)) {
+        item.createdAt = Number(item.id) || Date.now();
+        history = [item, ...history].slice(0, MAX_HISTORY);
+      }
+      saveItem(item);
+      showAllowance(data.allowance);
+      setBusy(false);
+      show(item, false);
+      if (base.fromUpload) clearReference();
+      window.showToast(t('aiAddedLayer').replace('{name}', layer.name), 'success');
+      await setMoveMode(true);                         // drag it into place right away
+    } catch (err) {
+      setBusy(false);
+      showCurrentOrEmpty();
+      setStatus(messageFor(err), 'error');
+      if (err.code === 'rate_limited') loadAllowance();
+    } finally {
+      clearTimeout(abortTimer);
+    }
   }
 
   async function toggleLayer(item, layer) {
@@ -1129,16 +1267,16 @@
   async function generate(opts = {}) {
     if (busy) return;
     const splitOf = opts.split || null;
-    const addTo = !splitOf && adding() ? addBase() : null;   // the picture the prompt adds to, when it adds
-    const layered = !!splitOf || (layersOn && !addTo);       // (from the starting picture, if there is one)
-    // An addition keeps the picture's own shape and style.
+    // "Add to this picture" no longer makes a new picture: it adds one layer to this one.
+    if (!splitOf && adding()) return addLayer(addBase());
+    const layered = !!splitOf || layersOn;                   // (from the starting picture, if there is one)
     const request = {
       prompt: splitOf ? '' : promptEl.value.trim(),
-      theme: splitOf || addTo ? '' : styleEl.value,
-      ratio: addTo ? addTo.ratio : ratio,
+      theme: splitOf ? '' : styleEl.value,
+      ratio,
       quality
     };
-    if (!splitOf && !request.prompt && (!reference || addTo)) {
+    if (!splitOf && !request.prompt && !reference) {
       setStatus(t('aiErrEmpty'), 'error');
       promptEl.focus();
       return;
@@ -1166,8 +1304,7 @@
           body: JSON.stringify(layered
             ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(),
                 image: layerPicture, smart: smartOn }
-            : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined,
-                smart: smartOn, lang: window.AuraI18n.getLang() }),
+            : { ...request, image: reference || undefined, smart: smartOn, lang: window.AuraI18n.getLang() }),
           signal: controller.signal
         });
       } catch (e) {
@@ -1209,7 +1346,6 @@
       showAllowance(data.allowance);
       setBusy(false);
       show(item);
-      if (addTo && addTo.fromUpload) clearReference();     // the new picture is what the next addition goes onto
       if (picture) window.showToast(t('aiNoLayers'), '');         // "...nothing to cut out, so here it is as one picture"
       else if (trimmed) window.showToast(t('aiLayersFromPic'), '');    // "...the picture is trimmed to landscape"
       if (window.matchMedia('(max-width: 980px)').matches) {

@@ -383,6 +383,35 @@
 /* ---------- Layers ---------- */
 .ai-layerbar { margin-top: 26px; }
 .ai-layerbar[hidden] { display: none; }
+/* a layer chip with its small x (every layer but the background can be removed) */
+.ai-layer-wrap { position: relative; flex: none; }
+.ai-layer-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  opacity: 0;
+  transform: scale(.85);
+  transition: opacity .15s ease, transform .15s ease, background-color .15s ease;
+}
+.ai-layer-x .material-symbols-outlined { font-size: 13px; }
+.ai-layer-wrap:hover .ai-layer-x,
+.ai-layer-x:focus-visible { opacity: 1; transform: none; }
+.ai-layer-x:hover { background: var(--danger); }
+@media (hover: none) { .ai-layer-x { opacity: 1; transform: none; } }
+/* adding a layer: the picture stays visible under a translucent "working" cover */
+.ai-frame.adding .ai-busy {
+  display: flex;
+  background: rgba(251, 251, 253, .62);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
 .ai-layerbar-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ai-layerbar-head h2 { margin: 0; }
 .ai-layerbar-tools { display: flex; gap: 6px; }
