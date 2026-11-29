@@ -383,6 +383,30 @@
 /* ---------- Layers ---------- */
 .ai-layerbar { margin-top: 26px; }
 .ai-layerbar[hidden] { display: none; }
+.ai-layerbar-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ai-layerbar-head h2 { margin: 0; }
+.ai-layerbar-tools { display: flex; gap: 6px; }
+.ai-tool-btn {
+  height: 28px;
+  min-width: 0;
+  padding: 0 11px 0 8px;
+  gap: 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fill);
+  color: var(--text-dim);
+  transition: background-color .15s ease, color .15s ease;
+}
+.ai-tool-btn[hidden] { display: none; }
+.ai-tool-btn .material-symbols-outlined { font-size: 16px; }
+.ai-tool-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.ai-layer-hint { margin: 10px 2px 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.ai-layer-hint[hidden] { display: none; }
+/* "Move": a live copy of the picture on top of the frame, where elements can be dragged */
+.ai-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.ai-live[hidden] { display: none; }
+.ai-frame.moving { box-shadow: 0 0 0 2px var(--accent), 0 18px 50px -20px rgba(0, 0, 0, .35); }
 .ai-layer-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ai-layer-chip {
   height: 46px;

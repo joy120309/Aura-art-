@@ -890,25 +890,19 @@ def generate_image():
 
 
 # ---------------------------------------------------------------------------
-# AI Draw, "split into layers": a background plus separate elements.
+# AI Draw, "split into layers": a picture is cut apart into a background plus separate
+# elements. The picture is the user's own, or (from a prompt) one that is drawn FIRST,
+# exactly like any other picture (same art-director step, same model), and then cut apart.
+# Drawing the pieces separately from a plan, as this used to, never matched in light or
+# depth and came out flat and small next to a normal picture of the same idea.
 # ---------------------------------------------------------------------------
-LAYER_PLANNER_SYSTEM = """You split an illustration idea into separate layers for a layered drawing app. Reply with JSON only.
-The canvas is a 3:2 landscape picture. Return:
-{
-  "style": "<one sentence, in English, on medium, palette, lighting and mood that every layer shares>",
-  "background": "<in English: what the background plate shows (sky, ground, distant scenery). It must NOT contain any of the elements below>",
-  "elements": [
-    {"name": "<one or two words, written in the language named in the request>",
-     "label": "<the same thing in English, one or two words>",
-     "description": "<in English: what to draw: ONE self-contained subject, with pose, facing direction and key details>",
-     "box": {"x": <0-1 left edge>, "y": <0-1 top edge>, "w": <0-1 width>, "h": <0-1 height>}}
-  ]
-}
-Rules: 2 to 4 elements, listed back to front; use 3 or 4 when the idea has that many distinct things. Each element is a solid, recognizable thing that can stand on its own: a character, animal, building, tree, vehicle or prop. Never an effect or particles (no light rays, falling leaves, smoke, rain, sparkles, shadows) and no scenery or ground. "box" is where it sits in the final composition, as fractions of the canvas, with a realistic aspect ratio (a standing figure is taller than wide) and fully inside the canvas. The background alone must still look like a complete, pleasant empty scene. Stay faithful to the idea and don't add people or animals it doesn't imply. No text or lettering anywhere."""
+# Added to the picture prompt when the picture is going to be split.
+LAYER_PICTURE_HINT = (
+    " Compose it so that the main subjects stand clearly apart from the scenery, each one fully visible "
+    "inside the frame with some open space around it."
+)
 
-
-# The same split, but the picture already exists (a sketch, a photo, an earlier result).
-LAYER_IMAGE_PLANNER_SYSTEM = """You split the attached picture into separate layers for a layered drawing app. Reply with JSON only. Return:
+LAYER_IMAGE_PLANNER_SYSTEM ="""You split the attached picture into separate layers for a layered drawing app. Reply with JSON only. Return:
 {
   "style": "<one sentence, in English, on the picture's medium, palette, lighting and mood, so that every layer can be redrawn to match it exactly>",
   "background": "<in English: what is behind and around the main subjects once they are taken away (sky, ground, walls, distant scenery). It must NOT mention any of the elements below>",
@@ -965,30 +959,22 @@ def _clean_plan(raw):
     return {"style": _short(raw.get("style"), 300), "background": background, "elements": elements}
 
 
-def _plan_layers(idea, style_label, language, image=None):
-    """Plans the split. With `image` (a data URL) the plan is read off that picture instead."""
+def _plan_layers(idea, style_label, language, image):
+    """Reads the split off the picture (`image`, a data URL): the subjects, where each one is, and
+    what is behind them."""
     global _planner_index
-    if image:
-        style_text = style_label or "keep the picture's own style"
-        messages = [
-            {"role": "system", "content": LAYER_IMAGE_PLANNER_SYSTEM},
-            {"role": "user", "content": [
-                {"type": "text", "text": (
-                    f"Notes from the user (may be empty): {idea or 'none'}\n"
-                    f"Style: {style_text}\n"
-                    f"Write each element's \"name\" in {language}."
-                )},
-                {"type": "image_url", "image_url": {"url": image, "detail": "high"}},
-            ]},
-        ]
-    else:
-        messages = [
-            {"role": "system", "content": LAYER_PLANNER_SYSTEM},
-            {"role": "user", "content": (
-                f"Idea: {idea}\nRequested style: {style_label or 'your choice; make it cohesive and attractive'}\n"
+    style_text = style_label or "keep the picture's own style"
+    messages = [
+        {"role": "system", "content": LAYER_IMAGE_PLANNER_SYSTEM},
+        {"role": "user", "content": [
+            {"type": "text", "text": (
+                f"Notes from the user (may be empty): {idea or 'none'}\n"
+                f"Style: {style_text}\n"
                 f"Write each element's \"name\" in {language}."
             )},
-        ]
+            {"type": "image_url", "image_url": {"url": image, "detail": "high"}},
+        ]},
+    ]
     response = None
     for index in range(_planner_index, len(LAYER_PLANNER_MODELS)):
         model = LAYER_PLANNER_MODELS[index]
@@ -1023,37 +1009,9 @@ def _plan_layers(idea, style_label, language, image=None):
         raise PlanError("failed", "The scene couldn't be planned. Try again.", 502)
 
 
-def _ratio_for_box(box):
-    aspect = (box["w"] * 900) / max(1.0, box["h"] * 600)
-    return "landscape" if aspect > 1.25 else "portrait" if aspect < 0.8 else "square"
-
-
-def _layer_jobs(plan, theme):
-    """(kind, prompt, ratio, transparent) for the background and each element."""
-    style = " ".join(part for part in (_sentence(plan["style"]), f"Style: {THEME_LABELS[theme]}." if theme in THEME_LABELS else "") if part)
-    # The elements are deliberately not named here: even "do not draw a fox" tends
-    # to put a fox in the picture.
-    jobs = [(
-        "background",
-        f"{_sentence(plan['background'])} {style} Show only the empty setting: no characters, animals, people or "
-        "foreground objects. A complete, well-composed picture that fills the whole frame. No text, no watermark, no border.",
-        "landscape",
-        False,
-    )]
-    for element in plan["elements"]:
-        jobs.append((
-            "element",
-            f"{_sentence(element['description'])} {style} Draw ONLY this one subject as an isolated cut-out element on a "
-            "transparent background: no ground, no shadow, no scenery, no other objects; the whole subject fully visible "
-            "with a margin around it. No text, no watermark.",
-            _ratio_for_box(element["box"]),
-            True,
-        ))
-    return jobs
-
-
 def _layer_jobs_from_image(plan, theme):
-    """Like _layer_jobs, for a picture that already exists: every layer is an edit of that picture.
+    """(kind, prompt, ratio, transparent) for the background and each element: every layer is an
+    edit of the picture.
 
     The background is the picture with the elements taken out; each element is that subject on
     a transparent background. The model may re-frame a subject, so the page fits each one into
@@ -1092,20 +1050,20 @@ def generate_layers():
     theme = str(data.get("theme") or "")
     quality_key = data.get("quality") if data.get("quality") in IMAGE_QUALITY else "standard"
     language = LANGUAGE_NAMES.get(data.get("lang"), "English")
-    # Split a picture that already exists instead of drawing the layers from an idea.
-    reference = image_url = None
+    # Split a picture that already exists, or (from an idea) one that is drawn first.
+    reference = None
     if data.get("image"):
         try:
-            image_url = str(data["image"])
-            reference = _decode_reference(image_url)
+            reference = _decode_reference(str(data["image"]))
         except ValueError:
             return _ai_error("bad_image", "That image couldn't be used. Try a PNG, JPEG or WebP.", 400)
     if not idea and not reference:
         return _ai_error("empty", "Write a prompt first.", 400)
+    own_picture = reference is not None
 
-    # The plan decides how many images this takes; hold the most it could be
-    # for now and hand back what turns out not to be needed.
-    claimed, wait, capacity = _claim_image_slots(uid, 1 + MAX_LAYER_ELEMENTS)
+    # From an idea: the picture itself, a background and up to MAX_LAYER_ELEMENTS elements. The plan
+    # decides how many of those it takes; hold the most it could be and hand back what isn't needed.
+    claimed, wait, capacity = _claim_image_slots(uid, (0 if own_picture else 1) + 1 + MAX_LAYER_ELEMENTS)
     if not claimed:
         return _limit_error(wait, capacity)
     if not _ai_slots.acquire(blocking=False):
@@ -1114,25 +1072,59 @@ def generate_layers():
 
     try:
         started = time.time()
+        extra = {}
+        picture_b64 = None      # the picture as drawn, when it was drawn here
+        if not own_picture:
+            # The picture first, the way a normal picture is made (Smart step, same model), so the
+            # layers inherit its quality; then it is cut apart below.
+            try:
+                thought = None
+                if data.get("smart") is True:
+                    thought = _think("new", idea, THEME_LABELS.get(theme, ""), language)
+                    if thought:
+                        print(f"[brain] {thought['model']} {time.time() - started:.1f}s")
+                prompt = _image_prompt(thought["prompt"] if thought else idea, theme, False) + LAYER_PICTURE_HINT
+                response, model = _generate_with_fallback(prompt, "landscape", quality_key)
+            except requests.RequestException as exc:
+                print(f"[layers] picture request failed: {exc!r}")
+                _release_image_slots(uid, claimed)
+                return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
+            if response is None or response.status_code != 200:
+                _release_image_slots(uid, claimed)
+                return _image_failure(response)
+            picture_b64 = _image_b64(response)
+            if not picture_b64:
+                _release_image_slots(uid, claimed)
+                return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
+            reference = (base64.b64decode(picture_b64), "image/jpeg", "jpg")
+            if thought:
+                extra = {"note": thought["note"], "thought": thought["prompt"]}
+            picture_slot, claimed = claimed[0], claimed[1:]
+        pristine = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
+
+        def plain_picture():
+            """The split didn't work out, but the picture itself did: hand that back instead of nothing."""
+            return jsonify(layers=False, image=pristine, model=model, seconds=round(time.time() - started, 1),
+                           allowance=_allowance(uid), **extra)
+
         try:
-            planner_image = None
-            if reference:
-                # Rebuilt from the verified bytes, so the label is the file's real type.
-                planner_image = f"data:{reference[1]};base64,{base64.b64encode(reference[0]).decode()}"
-            plan = _plan_layers(idea, THEME_LABELS.get(theme, ""), language, planner_image)
-        except PlanError as exc:
+            # In the style asked for, if the picture is the user's own (it is restyled); a picture that
+            # was drawn here already carries its style.
+            plan = _plan_layers(idea, THEME_LABELS.get(theme, "") if own_picture else "", language, pristine)
+        except (PlanError, requests.RequestException) as exc:
+            print(f"[layers] planning failed: {exc!r}")
             _release_image_slots(uid, claimed)
-            return _ai_error(exc.code, exc.message, exc.status)
-        except requests.RequestException as exc:
-            print(f"[layers] planner request failed: {exc!r}")
-            _release_image_slots(uid, claimed)
+            if not own_picture:
+                return plain_picture()
+            if isinstance(exc, PlanError):
+                return _ai_error(exc.code, exc.message, exc.status)
             return _ai_error("upstream", "Couldn't reach the image service. Try again.", 502)
         planned = time.time() - started
 
         needed = 1 + len(plan["elements"])
         _release_image_slots(uid, claimed[needed:])
         claimed = claimed[:needed]
-        jobs = _layer_jobs_from_image(plan, theme) if reference else _layer_jobs(plan, theme)
+        jobs = _layer_jobs_from_image(plan, theme if own_picture else "")
 
         def draw(job):
             _kind, prompt, ratio, transparent = job
@@ -1154,6 +1146,8 @@ def generate_layers():
         background_response, model = outcomes[0]
         if background_response is None or background_response.status_code != 200 or not _image_b64(background_response):
             _release_image_slots(uid, claimed)
+            if not own_picture:
+                return plain_picture()
             if background_response is not None and background_response.status_code == 200:
                 return _ai_error("failed", "The image couldn't be generated. Try again.", 502)
             return _image_failure(background_response)
@@ -1172,18 +1166,23 @@ def generate_layers():
         _release_image_slots(uid, refund)
         if not elements:
             _release_image_slots(uid, claimed)
+            if not own_picture:
+                return plain_picture()
             return _ai_error("failed", "The layers couldn't be generated. Try again.", 502)
 
         seconds = time.time() - started
-        print(f"[layers] {model} {IMAGE_QUALITY[quality_key]} {'from picture ' if reference else ''}plan {planned:.1f}s "
-              f"total {seconds:.1f}s elements {len(elements)}/{len(plan['elements'])}")
+        print(f"[layers] {model} {IMAGE_QUALITY[quality_key]} {'from your picture ' if own_picture else 'picture first '}"
+              f"plan {planned:.1f}s total {seconds:.1f}s elements {len(elements)}/{len(plan['elements'])}")
         return jsonify(
             layers=True,
+            # The picture as it was drawn (or given): shown as is until a layer is hidden or moved.
+            original=pristine,
             background={"image": f"data:image/jpeg;base64,{_image_b64(background_response)}"},
             elements=elements,
             model=model,
             seconds=round(seconds, 1),
             allowance=_allowance(uid),
+            **extra,
         )
     finally:
         _ai_slots.release()

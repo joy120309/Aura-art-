@@ -91,7 +91,8 @@
     'aiAddLabel', 'aiAddHint', 'aiAddHintNone', 'aiAddPrompt', 'aiAddPlaceholder', 'aiAddGenerate',
     'aiLayersFromPic',
     'aiSplitTitle',
-    'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse'
+    'aiSmart', 'aiSmartTitle', 'aiNoteShow', 'aiNoteHide', 'aiNoteUse',
+    'aiMove', 'aiMoveTitle', 'aiMoveReset', 'aiMoveResetTitle', 'aiMoveHint', 'aiNoLayers'
   ];
 
   const DICT = {
@@ -295,7 +296,13 @@
       aiSmartTitle: 'Aura thinks about your idea first and writes a better prompt for the picture (adds a few seconds)',
       aiNoteShow: 'See the prompt',
       aiNoteHide: 'Hide',
-      aiNoteUse: 'Use as my prompt'
+      aiNoteUse: 'Use as my prompt',
+      aiMove: 'Move',
+      aiMoveTitle: 'Drag the elements around on the picture',
+      aiMoveReset: 'Reset',
+      aiMoveResetTitle: 'Put the layers back where they were',
+      aiMoveHint: 'Drag an element on the picture to move it. The background stays put.',
+      aiNoLayers: "I couldn't find separate subjects to cut out, so here is the picture as one."
     },
     ko: {
       logout: '로그아웃', signedInAs: '로그인한 계정',
@@ -483,7 +490,13 @@
       aiSmartTitle: '그리기 전에 Aura가 아이디어를 먼저 이해하고 더 좋은 프롬프트로 다듬어요 (몇 초 더 걸려요)',
       aiNoteShow: '프롬프트 보기',
       aiNoteHide: '닫기',
-      aiNoteUse: '내 프롬프트로 쓰기'
+      aiNoteUse: '내 프롬프트로 쓰기',
+      aiMove: '옮기기',
+      aiMoveTitle: '그림 위에서 요소를 끌어서 옮겨요',
+      aiMoveReset: '되돌리기',
+      aiMoveResetTitle: '레이어를 처음 위치로 되돌려요',
+      aiMoveHint: '그림 위의 요소를 끌어서 옮겨 보세요. 배경은 움직이지 않아요.',
+      aiNoLayers: '따로 떼어낼 대상을 찾지 못해서 한 장의 그림으로 보여 드려요.'
     },
     ja: {
       logout: 'ログアウト', signedInAs: 'ログイン中のアカウント',
@@ -670,7 +683,13 @@
       aiSmartTitle: '描く前にAuraがアイデアを理解し、より良いプロンプトに整えます（数秒かかります）',
       aiNoteShow: 'プロンプトを見る',
       aiNoteHide: '閉じる',
-      aiNoteUse: '自分のプロンプトにする'
+      aiNoteUse: '自分のプロンプトにする',
+      aiMove: '移動',
+      aiMoveTitle: '絵の上で要素をドラッグして動かします',
+      aiMoveReset: '元に戻す',
+      aiMoveResetTitle: 'レイヤーを元の位置に戻します',
+      aiMoveHint: '絵の上の要素をドラッグして動かせます。背景は動きません。',
+      aiNoLayers: '切り出せる被写体が見つからなかったので、一枚の絵として表示します。'
     },
     zh: {
       logout: '退出登录', signedInAs: '当前登录账号',
@@ -856,7 +875,13 @@
       aiSmartTitle: '绘制前，Aura 会先理解你的想法并写出更好的提示词（会多花几秒）',
       aiNoteShow: '查看提示词',
       aiNoteHide: '收起',
-      aiNoteUse: '用作我的提示词'
+      aiNoteUse: '用作我的提示词',
+      aiMove: '移动',
+      aiMoveTitle: '在图片上拖动元素来移动它们',
+      aiMoveReset: '还原',
+      aiMoveResetTitle: '把图层放回原来的位置',
+      aiMoveHint: '在图片上拖动元素即可移动。背景不会动。',
+      aiNoLayers: '没有找到可以单独抠出的对象，所以显示为一张完整的图片。'
     },
     es: {
       logout: 'Cerrar sesión', signedInAs: 'Sesión iniciada como',
@@ -1047,7 +1072,13 @@
       aiSmartTitle: 'Aura piensa primero en tu idea y escribe un mejor prompt para la imagen (añade unos segundos)',
       aiNoteShow: 'Ver el prompt',
       aiNoteHide: 'Ocultar',
-      aiNoteUse: 'Usar como mi prompt'
+      aiNoteUse: 'Usar como mi prompt',
+      aiMove: 'Mover',
+      aiMoveTitle: 'Arrastra los elementos por la imagen',
+      aiMoveReset: 'Restablecer',
+      aiMoveResetTitle: 'Devuelve las capas a su sitio original',
+      aiMoveHint: 'Arrastra un elemento sobre la imagen para moverlo. El fondo no se mueve.',
+      aiNoLayers: 'No encontré elementos que separar, así que aquí tienes la imagen entera.'
     },
     fr: {
       logout: 'Déconnexion', signedInAs: 'Connecté en tant que',
@@ -1239,7 +1270,13 @@
       aiSmartTitle: "Aura réfléchit d'abord à votre idée et rédige un meilleur prompt pour l'image (quelques secondes de plus)",
       aiNoteShow: 'Voir le prompt',
       aiNoteHide: 'Masquer',
-      aiNoteUse: 'Utiliser comme mon prompt'
+      aiNoteUse: 'Utiliser comme mon prompt',
+      aiMove: 'Déplacer',
+      aiMoveTitle: "Faites glisser les éléments sur l'image",
+      aiMoveReset: 'Réinitialiser',
+      aiMoveResetTitle: "Remet les calques à leur place d'origine",
+      aiMoveHint: "Faites glisser un élément sur l'image pour le déplacer. L'arrière-plan ne bouge pas.",
+      aiNoLayers: "Je n'ai pas trouvé de sujet à détourer, voici donc l'image en un seul bloc."
     },
     de: {
       logout: 'Abmelden', signedInAs: 'Angemeldet als',
@@ -1431,7 +1468,13 @@
       aiSmartTitle: 'Aura denkt zuerst über deine Idee nach und schreibt einen besseren Prompt für das Bild (dauert ein paar Sekunden länger)',
       aiNoteShow: 'Prompt anzeigen',
       aiNoteHide: 'Ausblenden',
-      aiNoteUse: 'Als meinen Prompt verwenden'
+      aiNoteUse: 'Als meinen Prompt verwenden',
+      aiMove: 'Verschieben',
+      aiMoveTitle: 'Elemente auf dem Bild ziehen',
+      aiMoveReset: 'Zurücksetzen',
+      aiMoveResetTitle: 'Setzt die Ebenen an ihren ursprünglichen Platz zurück',
+      aiMoveHint: 'Zieh ein Element auf dem Bild, um es zu verschieben. Der Hintergrund bleibt stehen.',
+      aiNoLayers: 'Ich habe keine einzelnen Motive zum Freistellen gefunden, deshalb siehst du das Bild als Ganzes.'
     },
     it: {
       logout: 'Esci', signedInAs: 'Accesso come',
@@ -1621,7 +1664,13 @@
       aiSmartTitle: "Aura riflette prima sulla tua idea e scrive un prompt migliore per l'immagine (aggiunge qualche secondo)",
       aiNoteShow: 'Vedi il prompt',
       aiNoteHide: 'Nascondi',
-      aiNoteUse: 'Usa come mio prompt'
+      aiNoteUse: 'Usa come mio prompt',
+      aiMove: 'Sposta',
+      aiMoveTitle: "Trascina gli elementi sull'immagine",
+      aiMoveReset: 'Ripristina',
+      aiMoveResetTitle: 'Rimette i livelli dove si trovavano',
+      aiMoveHint: "Trascina un elemento sull'immagine per spostarlo. Lo sfondo resta fermo.",
+      aiNoLayers: "Non ho trovato soggetti da ritagliare, quindi ecco l'immagine intera."
     }
   };
 

@@ -74,8 +74,11 @@
   let busyLayered = false;
   let addOn = false;            // "Add to this picture": a prompt adds to the picture on show
   let smartOn = true;           // "Smart": Aura thinks about the idea before drawing it
-  const CANVAS_W = 900;         // the studio's canvas; layered pictures are cut to fit it
-  const CANVAS_H = 600;
+  // Layered pictures use the image model's own landscape size, so nothing is resampled. (They used to
+  // be cut to the studio's 900x600, which made them softer than a normal picture of the same idea.)
+  // Pictures saved earlier keep the size they were made at: see canvasSize().
+  const CANVAS_W = 1008;
+  const CANVAS_H = 672;
 
   const authReady = new Promise((resolve) => {
     const stop = firebase.auth().onAuthStateChanged((user) => {
@@ -402,10 +405,10 @@
   }
 
   function stageFor(seconds) {
-    if (busyLayered) {
-      if (seconds < 4) return t('aiLStage1');
-      if (seconds < 12) return t('aiLStage2');
-      if (seconds < 30) return t('aiLStage3');
+    if (busyLayered) {          // the picture first, then it is read and cut apart
+      if (seconds < 8) return t('aiLStage1');
+      if (seconds < 24) return t('aiLStage2');
+      if (seconds < 50) return t('aiLStage3');
       return t('aiStageSlow');
     }
     if (seconds < 3) return t('aiStage1');
@@ -432,6 +435,7 @@
     generateLabel.setAttribute('data-i18n', key);
     generateLabel.textContent = t(key);
     if (on) {
+      leaveMoveMode();
       frame.dataset.ratio = shape;
       frame.dataset.state = 'busy';
       actions.hidden = true;
@@ -487,6 +491,7 @@
 
   function show(item, animate = true) {
     current = item;
+    leaveMoveMode();          // a picture is never opened mid-move
     image.src = item.url;
     image.alt = item.prompt || '';
     frame.dataset.ratio = item.ratio;
@@ -500,7 +505,7 @@
     updatePostButton();
     // Only the picture on show is kept in memory; the others are read from disk when opened.
     history.forEach((h) => {
-      if (h !== item && h.thumb) { h.url = null; h.layers = undefined; }
+      if (h !== item && h.thumb) { h.url = null; h.layers = undefined; h.original = undefined; }
     });
     renderLayerChips(item);
     gifBtn.hidden = false;
@@ -517,6 +522,7 @@
       frame.dataset.ratio = ratio;
       frame.dataset.state = 'empty';
       actions.hidden = true;
+      leaveMoveMode();
       applyAddMode();         // nothing to add to
     }
   }
@@ -572,7 +578,7 @@
   async function saveItem(item, full = true) {
     const user = firebase.auth().currentUser;
     if (!user || !item.thumb) return;
-    const { url, layers } = item;       // as they are now, whatever is opened next
+    const { url, layers, original } = item;       // as they are now, whatever is opened next
     try {
       const db = await openDb();
       const key = `${user.uid}/${item.id}`;
@@ -586,7 +592,10 @@
         tx.objectStore('full').put({
           key,
           url,
-          layers: layers ? layers.map((l) => ({ name: l.name, url: l.url, thumb: l.thumb, visible: l.visible })) : null
+          original: original || null,
+          layers: layers
+            ? layers.map((l) => ({ name: l.name, url: l.url, thumb: l.thumb, visible: l.visible, dx: l.dx || 0, dy: l.dy || 0, fixed: !!l.fixed }))
+            : null
         });
       }
       await transactionDone(tx);
@@ -629,9 +638,13 @@
       const record = await requestResult(db.transaction('full').objectStore('full').get(`${user.uid}/${item.id}`));
       if (!record || !isDataImage(record.url)) return false;
       item.url = record.url;
+      item.original = isDataImage(record.original) ? record.original : null;
       item.layers = Array.isArray(record.layers)
         ? record.layers.filter((l) => l && isDataImage(l.url) && isDataImage(l.thumb))
-          .map((l) => ({ name: String(l.name || '').slice(0, 40), url: l.url, thumb: l.thumb, visible: l.visible !== false, img: null }))
+          .map((l) => ({
+            name: String(l.name || '').slice(0, 40), url: l.url, thumb: l.thumb, visible: l.visible !== false, img: null,
+            dx: Number.isFinite(l.dx) ? l.dx : 0, dy: Number.isFinite(l.dy) ? l.dy : 0, fixed: !!l.fixed
+          }))
         : undefined;
       return true;
     } catch (err) {
@@ -719,15 +732,29 @@
   }
 
   // ---------- Layered pictures ----------
-  function newCanvas() {
+  // Every layer is a whole canvas (transparent around an element), so layers line up when stacked.
+  // A layer's dx / dy is how far it has been moved from where it was made, in canvas pixels.
+  function newCanvas(w = CANVAS_W, h = CANVAS_H) {
     const c = document.createElement('canvas');
-    c.width = CANVAS_W;
-    c.height = CANVAS_H;
+    c.width = w;
+    c.height = h;
     return c;
   }
 
+  // The canvas size of a picture's layers (the background is the first layer, and as big as the rest).
+  function canvasSize(item) {
+    const first = item.layers && item.layers[0] && item.layers[0].img;
+    return first && first.naturalWidth ? { w: first.naturalWidth, h: first.naturalHeight } : { w: CANVAS_W, h: CANVAS_H };
+  }
+
+  async function loadLayerImages(item) {
+    await Promise.all(item.layers.map(async (layer) => {
+      if (!layer.img) layer.img = await loadImage(layer.url);
+    }));
+  }
+
   // A small preview of what a layer holds (cropped to the element, not the whole canvas).
-  function makeLayer(name, canvas, rect, type) {
+  function makeLayer(name, canvas, rect, type, fixed = false) {
     const thumb = document.createElement('canvas');
     thumb.width = 108;
     thumb.height = 72;
@@ -736,7 +763,7 @@
     const s = Math.min(thumb.width / rect.w, thumb.height / rect.h);
     tctx.drawImage(canvas, rect.x, rect.y, rect.w, rect.h,
       (thumb.width - rect.w * s) / 2, (thumb.height - rect.h * s) / 2, rect.w * s, rect.h * s);
-    return { name, url: canvas.toDataURL(type, 0.92), thumb: thumb.toDataURL('image/png'), visible: true, img: null };
+    return { name, url: canvas.toDataURL(type, 0.95), thumb: thumb.toDataURL('image/png'), visible: true, img: null, dx: 0, dy: 0, fixed };
   }
 
   // Trims a cut-out to what is actually drawn and fits it into the box the plan gave it.
@@ -780,17 +807,30 @@
     return { canvas: out, rect: { x: Math.floor(dx), y: Math.floor(dy), w: Math.ceil(dw), h: Math.ceil(dh) } };
   }
 
-  // The layers drawn on top of each other (hidden ones left out) as one picture.
+  // Draws the layers (hidden ones left out, moved ones where they were moved to) onto `ctx`.
+  function paintLayers(ctx, item) {
+    item.layers.forEach((layer) => {
+      if (layer.visible && layer.img) ctx.drawImage(layer.img, Math.round(layer.dx || 0), Math.round(layer.dy || 0));
+    });
+  }
+
+  const untouched = (item) => item.layers.every((l) => l.visible && !l.dx && !l.dy);
+
+  // The picture the layers make. While nothing is hidden or moved that is the picture the layers were
+  // cut from, exactly as it was drawn (the best it will ever look); otherwise the layers are stacked.
   async function flattenItem(item) {
-    await Promise.all(item.layers.map(async (layer) => {
-      if (!layer.img) layer.img = await loadImage(layer.url);
-    }));
-    const out = newCanvas();
+    await loadLayerImages(item);
+    if (item.original && untouched(item)) {
+      item.url = item.original;
+      return;
+    }
+    const { w, h } = canvasSize(item);
+    const out = newCanvas(w, h);
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    item.layers.forEach((layer) => { if (layer.visible) ctx.drawImage(layer.img, 0, 0); });
-    item.url = out.toDataURL('image/jpeg', 0.92);
+    ctx.fillRect(0, 0, w, h);
+    paintLayers(ctx, item);
+    item.url = out.toDataURL('image/jpeg', 0.95);
   }
 
   async function buildLayeredItem(data, request) {
@@ -802,7 +842,7 @@
     bctx.imageSmoothingQuality = 'high';
     bctx.drawImage(bgImg, (CANVAS_W - bgImg.naturalWidth * cover) / 2, (CANVAS_H - bgImg.naturalHeight * cover) / 2,
       bgImg.naturalWidth * cover, bgImg.naturalHeight * cover);
-    const layers = [makeLayer(t('background'), background, { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H }, 'image/jpeg')];
+    const layers = [makeLayer(t('background'), background, { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H }, 'image/jpeg', true)];
     data.elements.forEach((element, i) => {
       const placed = placeElement(images[i + 1], element.box);
       if (placed) layers.push(makeLayer(element.name, placed.canvas, placed.rect, 'image/png'));
@@ -815,7 +855,10 @@
       ratio: 'landscape',
       quality: request.quality,
       posted: false,
-      layers
+      layers,
+      original: isDataImage(data.original) ? data.original : null,   // the picture as drawn, before it was cut apart
+      note: data.note || '',
+      thought: data.thought || ''
     };
     await flattenItem(item);
     return item;
@@ -845,6 +888,7 @@
       chip.addEventListener('click', () => toggleLayer(item, layer));
       layerChips.appendChild(chip);
     });
+    updateMoveButtons();
   }
 
   async function toggleLayer(item, layer) {
@@ -856,7 +900,212 @@
     renderLayerChips(item);
     renderHistory();
     saveItem(item);
+    redrawLive();
   }
+
+  // ---------- Moving layers ----------
+  // "Move" puts a live copy of the picture over the frame: press an element (anything but the
+  // background), drag it where you like and let go. The move is kept with the picture (dx / dy on
+  // the layer), "Reset" puts everything back, and the studio gets the layers where you left them.
+  const live = $('aiLive');
+  const moveBtn = $('aiMoveBtn');
+  const moveReset = $('aiMoveReset');
+  const moveHint = $('aiMoveHint');
+  let moveOn = false;
+  let drag = null;               // { layer, x0, y0, dx0, dy0, moved } while an element is being dragged
+  let hoverLayer = null;         // the element under the pointer
+  let liveQueued = false;
+
+  const isFixedLayer = (item, layer) => !!layer.fixed || item.layers.indexOf(layer) === 0;
+  const hasElements = (item) => !!(item && item.layers && item.layers.length > 1);
+
+  // What a layer holds: its alpha (to tell what is under the pointer) and the box around it.
+  function layerMask(layer) {
+    if (layer.mask) return layer.mask;
+    const w = layer.img.naturalWidth;
+    const h = layer.img.naturalHeight;
+    const scratch = newCanvas(w, h);
+    const g = scratch.getContext('2d', { willReadFrequently: true });
+    g.drawImage(layer.img, 0, 0);
+    const px = g.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0, i = 3, k = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i += 4, k++) {
+        const a = px[i];
+        alpha[k] = a;
+        if (a > 24) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    layer.mask = { w, h, alpha, box: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+    return layer.mask;
+  }
+
+  // The topmost element that has something under (or just next to, so thin parts can be caught) the point.
+  function layerAt(item, x, y) {
+    for (let i = item.layers.length - 1; i >= 0; i--) {
+      const layer = item.layers[i];
+      if (!layer.visible || !layer.img || isFixedLayer(item, layer)) continue;
+      const m = layerMask(layer);
+      const lx = Math.round(x - (layer.dx || 0));
+      const ly = Math.round(y - (layer.dy || 0));
+      for (const [ox, oy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) {
+        const px = lx + ox;
+        const py = ly + oy;
+        if (px >= 0 && py >= 0 && px < m.w && py < m.h && m.alpha[py * m.w + px] > 40) return layer;
+      }
+    }
+    return null;
+  }
+
+  // An element can go anywhere on the picture, but at least a fifth of it stays in view so it can't be lost.
+  function clampOffset(layer, dx, dy, w, h) {
+    const box = layerMask(layer).box;
+    if (!box) return { dx: 0, dy: 0 };
+    return {
+      dx: Math.min(w - box.x - box.w * 0.2, Math.max(-(box.x + box.w * 0.8), dx)),
+      dy: Math.min(h - box.y - box.h * 0.2, Math.max(-(box.y + box.h * 0.8), dy))
+    };
+  }
+
+  function drawLive() {
+    liveQueued = false;
+    const item = current;
+    if (!moveOn || !hasElements(item)) return;
+    const g = live.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, live.width, live.height);
+    paintLayers(g, item);
+    const active = drag ? drag.layer : hoverLayer;
+    const box = active && layerMask(active).box;
+    if (box) {
+      g.save();
+      g.strokeStyle = '#0a84ff';
+      g.lineWidth = Math.max(2, live.width / 420);
+      g.setLineDash([live.width / 120, live.width / 160]);
+      g.strokeRect(box.x + (active.dx || 0), box.y + (active.dy || 0), box.w, box.h);
+      g.restore();
+    }
+  }
+
+  function redrawLive() {
+    if (moveOn && !liveQueued) {
+      liveQueued = true;
+      requestAnimationFrame(drawLive);
+    }
+  }
+
+  function updateMoveButtons() {
+    moveBtn.hidden = !hasElements(current);
+    moveBtn.setAttribute('aria-pressed', String(moveOn));
+    moveReset.hidden = !(hasElements(current) && current.layers.some((l) => l.dx || l.dy));
+    moveHint.hidden = !moveOn;
+  }
+
+  function leaveMoveMode() {
+    moveOn = false;
+    drag = null;
+    hoverLayer = null;
+    live.hidden = true;
+    frame.classList.remove('moving');
+    updateMoveButtons();
+  }
+
+  async function setMoveMode(on) {
+    if (!on) { leaveMoveMode(); return; }
+    const item = current;
+    if (!hasElements(item) || busy) return;
+    await loadLayerImages(item);
+    if (current !== item) return;
+    const size = canvasSize(item);
+    live.width = size.w;
+    live.height = size.h;
+    moveOn = true;
+    hoverLayer = null;
+    live.hidden = false;
+    live.style.cursor = 'default';
+    frame.classList.add('moving');
+    updateMoveButtons();
+    redrawLive();
+  }
+
+  // Keeps what was moved: the picture the layers make, its strip thumbnail, the saved copy.
+  async function commitMove() {
+    const item = current;
+    if (!hasElements(item)) return;
+    await flattenItem(item);
+    item.thumb = await makeStripThumb(item.url, item.ratio);
+    if (current !== item) { saveItem(item); return; }
+    image.src = item.url;
+    renderHistory();
+    updateMoveButtons();
+    saveItem(item);
+  }
+
+  function liveToCanvas(e) {
+    const r = live.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * live.width / r.width, y: (e.clientY - r.top) * live.height / r.height };
+  }
+
+  live.addEventListener('pointerdown', (e) => {
+    if (!moveOn || !hasElements(current) || e.button !== 0) return;
+    const { x, y } = liveToCanvas(e);
+    const layer = layerAt(current, x, y);
+    if (!layer) return;
+    e.preventDefault();
+    try { live.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+    drag = { layer, x0: x, y0: y, dx0: layer.dx || 0, dy0: layer.dy || 0, moved: false };
+    live.style.cursor = 'grabbing';
+    redrawLive();
+  });
+
+  live.addEventListener('pointermove', (e) => {
+    if (!moveOn || !hasElements(current)) return;
+    const { x, y } = liveToCanvas(e);
+    if (drag) {
+      const size = canvasSize(current);
+      const next = clampOffset(drag.layer, drag.dx0 + (x - drag.x0), drag.dy0 + (y - drag.y0), size.w, size.h);
+      drag.layer.dx = next.dx;
+      drag.layer.dy = next.dy;
+      drag.moved = true;
+      redrawLive();
+      return;
+    }
+    const over = layerAt(current, x, y);
+    if (over !== hoverLayer) {
+      hoverLayer = over;
+      live.style.cursor = over ? 'grab' : 'default';
+      redrawLive();
+    }
+  });
+
+  async function endDrag() {
+    if (!drag) return;
+    const { moved } = drag;
+    drag = null;
+    live.style.cursor = hoverLayer ? 'grab' : 'default';
+    if (moved) await commitMove();
+    redrawLive();
+  }
+  live.addEventListener('pointerup', endDrag);
+  live.addEventListener('pointercancel', endDrag);
+  live.addEventListener('pointerleave', () => {
+    if (!drag && hoverLayer) { hoverLayer = null; redrawLive(); }
+  });
+
+  moveBtn.addEventListener('click', () => setMoveMode(!moveOn));
+  moveReset.addEventListener('click', async () => {
+    const item = current;
+    if (!hasElements(item)) return;
+    item.layers.forEach((l) => { l.dx = 0; l.dy = 0; });
+    await commitMove();
+    redrawLive();
+  });
 
   // A picture trimmed (from the middle) to the canvas shape, 3:2, unless it already is.
   async function cropToCanvasShape(url) {
@@ -915,7 +1164,8 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify(layered
-            ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(), image: layerPicture }
+            ? { prompt: request.prompt, theme: request.theme, quality: request.quality, lang: window.AuraI18n.getLang(),
+                image: layerPicture, smart: smartOn }
             : { ...request, image: addTo ? addTo.url : (reference || undefined), mode: addTo ? 'add' : undefined,
                 smart: smartOn, lang: window.AuraI18n.getLang() }),
           signal: controller.signal
@@ -926,13 +1176,17 @@
 
       let data = null;
       try { data = await response.json(); } catch (e) { /* not JSON, e.g. a proxy error page */ }
-      if (!response.ok || !data || !(layered ? data.background && data.elements : data.image)) {
+      // From a prompt the layers are cut out of a picture drawn first; if nothing in it could be
+      // separated, the answer is that picture alone (`layers: false`) rather than an error.
+      const cutApart = layered && data && data.layers !== false;
+      const picture = layered && data && data.layers === false;
+      if (!response.ok || !data || !(cutApart ? data.background && data.elements : data.image)) {
         const code = (data && data.code) || (response.status === 401 ? 'auth' : 'failed');
         throw failure(code, Number(response.headers.get('Retry-After')) || (data && data.retry_after));
       }
 
       let item;
-      if (layered) {
+      if (cutApart) {
         item = await buildLayeredItem(data, request);
       } else {
         await loadImage(data.image);   // decoded before it appears, so it never pops in half-drawn
@@ -941,7 +1195,7 @@
           url: data.image,
           prompt: request.prompt,
           style: request.theme,
-          ratio: request.ratio,
+          ratio: picture ? 'landscape' : request.ratio,
           quality: request.quality,
           posted: false,
           note: data.note || '',          // what Aura understood (Smart), in the page's language
@@ -956,7 +1210,8 @@
       setBusy(false);
       show(item);
       if (addTo && addTo.fromUpload) clearReference();     // the new picture is what the next addition goes onto
-      if (trimmed) window.showToast(t('aiLayersFromPic'), '');    // "...the picture is trimmed to landscape"
+      if (picture) window.showToast(t('aiNoLayers'), '');         // "...nothing to cut out, so here it is as one picture"
+      else if (trimmed) window.showToast(t('aiLayersFromPic'), '');    // "...the picture is trimmed to landscape"
       if (window.matchMedia('(max-width: 980px)').matches) {
         frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -1017,14 +1272,27 @@
 
   // Carry the picture (as layers, when it has them) over to the studio; with
   // `action: 'gif'` the studio opens its GIF panel straight away.
+  // The layers as they are now: a moved element is drawn at its new place into a layer of its own.
+  async function layersForHandoff(item) {
+    await loadLayerImages(item);
+    const { w, h } = canvasSize(item);
+    return item.layers.map((l) => {
+      let url = l.url;
+      if (l.dx || l.dy) {
+        const c = newCanvas(w, h);
+        c.getContext('2d').drawImage(l.img, Math.round(l.dx || 0), Math.round(l.dy || 0));
+        url = c.toDataURL('image/png');
+      }
+      return { name: l.name, url, visible: l.visible, opacity: 100 };
+    });
+  }
+
   async function sendToStudio(button, action) {
     const item = current;
     if (!item) return;
-    const layers = item.layers
-      ? item.layers.map((l) => ({ name: l.name, url: l.url, visible: l.visible, opacity: 100 }))
-      : [{ name: t('aiResultLayer'), url: item.url, visible: true, opacity: 100 }];
     button.disabled = true;
     try {
+      const layers = item.layers ? await layersForHandoff(item) : [{ name: t('aiResultLayer'), url: item.url, visible: true, opacity: 100 }];
       await window.AuraHandoff.put({ layers, action });
       window.location.href = action === 'gif' ? 'gif.html' : 'draw.html';
     } catch (e) {

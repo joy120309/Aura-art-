@@ -56,6 +56,7 @@
       <section class="ai-stage">
         <div class="ai-frame" id="aiFrame" data-state="empty" data-ratio="landscape" aria-busy="false">
           <img id="aiImage" class="ai-image" alt="">
+          <canvas id="aiLive" class="ai-live" hidden></canvas>
           <div class="ai-empty">
             <span class="material-symbols-outlined icon-fill">auto_awesome</span>
             <strong data-i18n="aiEmptyTitle">Your artwork will appear here</strong>
@@ -93,8 +94,15 @@
         </div>
 
         <div class="ai-layerbar" id="aiLayerBar" hidden>
-          <h2 data-i18n="layersTitle">Layers</h2>
+          <div class="ai-layerbar-head">
+            <h2 data-i18n="layersTitle">Layers</h2>
+            <div class="ai-layerbar-tools">
+              <button type="button" id="aiMoveBtn" class="ai-tool-btn" aria-pressed="false" hidden data-i18n-title="aiMoveTitle" title="Drag the elements around on the picture"><span class="material-symbols-outlined">open_with</span><span data-i18n="aiMove">Move</span></button>
+              <button type="button" id="aiMoveReset" class="ai-tool-btn" hidden data-i18n-title="aiMoveResetTitle" title="Put the layers back where they were"><span class="material-symbols-outlined">restart_alt</span><span data-i18n="aiMoveReset">Reset</span></button>
+            </div>
+          </div>
           <div class="ai-layer-chips" id="aiLayerChips"></div>
+          <p class="ai-layer-hint" id="aiMoveHint" hidden data-i18n="aiMoveHint">Drag an element on the picture to move it. The background stays put.</p>
         </div>
 
         <div class="ai-history" id="aiHistoryWrap" hidden>
